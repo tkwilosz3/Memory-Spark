@@ -348,3 +348,29 @@ VERCEL_PROJECT_ID=your_project
 
 **Copy this exactly as `README.md` and start your Replit build.** 🚀
 
+
+***
+
+## Local and Replit Setup (Bootstrapped)
+
+This repository now contains a root-level Next.js 15 App Router scaffold for development in Replit.
+
+### Local run
+
+```bash
+npm install
+npm run dev
+```
+
+Then open [http://localhost:3000](http://localhost:3000).
+
+### Replit run
+
+1. Import this GitHub repo into Replit.
+2. Replit should detect Node/Next and use `.replit`.
+3. Run the project (installs deps with npm, then starts `npm run dev`).
+
+### App location
+
+- Application code: `src/app/`
+- Documentation and research sources: repository root docs and markdown files
