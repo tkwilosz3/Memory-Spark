@@ -1,6 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { loadState, addMedia, recordSession, _resetForTests } from "./local";
-import { MediaItem, SessionResult } from "../types";
+import {
+  loadState,
+  addMedia,
+  recordSession,
+  _resetForTests,
+  saveState,
+  addMoment,
+  deleteMoment,
+  addPreference,
+  setStoryConsent,
+  AppState,
+} from "./local";
+import { MediaItem, SessionResult, Moment } from "../types";
 
 const STORAGE_KEY = "memoryspark.v1";
 
@@ -103,5 +114,41 @@ describe("local store with a window/localStorage present", () => {
 
     const s = loadState();
     expect(s.media.map((m) => m.id)).toEqual(["real-1"]);
+  });
+});
+
+describe("v2 fields and migration", () => {
+  beforeEach(() => _resetForTests());
+
+  it("defaults v2 fields on fresh state", () => {
+    const s = loadState();
+    expect(s.moments).toEqual([]);
+    expect(s.preferences).toEqual([]);
+    expect(s.settings).toEqual({ storyMomentsConsented: false });
+  });
+
+  it("migrates pre-v2 stored state in place", () => {
+    // simulate a stored V1 blob without the new fields
+    saveState({ media: [], packs: [], sessions: [], progress: { starsTotal: 2, treeMilestones: 1, sparkDates: [] } } as unknown as AppState);
+    const s = loadState();
+    expect(s.moments).toEqual([]);
+    expect(s.settings.storyMomentsConsented).toBe(false);
+    expect(s.progress.starsTotal).toBe(2); // untouched
+  });
+
+  it("adds, keeps, and deletes moments", () => {
+    const m: Moment = { id: "mo1", sessionId: "s1", mediaId: "sample-1", promptText: "What do you love about Rose?", audioRef: "mo1", durationMs: 4000, createdAt: "2026-07-09T00:00:00Z" };
+    addMoment(m);
+    expect(loadState().moments).toHaveLength(1);
+    deleteMoment("mo1");
+    expect(loadState().moments).toHaveLength(0);
+  });
+
+  it("records preference taps and story consent", () => {
+    addPreference({ pairId: "tot-1", choice: "a", at: "2026-07-09T00:00:00Z" });
+    setStoryConsent(true);
+    const s = loadState();
+    expect(s.preferences).toHaveLength(1);
+    expect(s.settings.storyMomentsConsented).toBe(true);
   });
 });

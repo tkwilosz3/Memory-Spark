@@ -16,7 +16,19 @@ const NAME_FREE_FALLBACKS: Array<[RegExp, string]> = [
     /^Let's put .+'s picture together\. Tap two pieces to swap them\.$/,
     "Let's put this picture together. Tap two pieces to swap them.",
   ],
+  [/^You found .+!$/, "You found them!"],
+  [/^What do you love about .+\?$/, "What do you love about this person?"],
+  [/^What would you like to tell .+ right now\?$/, "What would you like to tell them right now?"],
+  // Custom/blank eras have no pre-rendered clip. Fall back to an era-free
+  // prompt rather than speaking a specific (wrong) decade to the patient.
+  [
+    /^Does this remind you of the .+\? What was that time like\?$/,
+    "Does this bring back memories? What was that time like?",
+  ],
 ];
+
+/** The generic clip each fallback points at — asserted present in CLIPS by tests. */
+export const NAME_FREE_FALLBACK_TARGETS = NAME_FREE_FALLBACKS.map(([, generic]) => generic);
 
 /** Resolve text to a pre-rendered static clip URL, applying name-free fallbacks. */
 function resolveClipUrl(text: string): string | null {

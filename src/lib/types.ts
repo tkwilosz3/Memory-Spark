@@ -12,12 +12,25 @@ export interface MediaItem {
   uploadedAt: string; // ISO
 }
 
-export type GameType = "photo-quiz" | "name-drag" | "picture-puzzle" | "song-match";
+export type GameType =
+  | "photo-quiz"
+  | "name-drag"
+  | "picture-puzzle"
+  | "song-match"
+  | "this-or-that"
+  | "memory-pairs"
+  | "finish-saying"
+  | "season-sense"
+  | "crossword-lite"
+  | "word-search"
+  | "story-moment";
 
 export interface GameSpec {
   gameType: GameType;
   /** media ids involved; first entry is the target */
   mediaIds: string[];
+  /** bank/prompt id for non-media games */
+  contentId?: string;
 }
 
 export interface GamePack {
@@ -50,3 +63,23 @@ export interface Progress {
 }
 
 export const EMPTY_PROGRESS: Progress = { starsTotal: 0, treeMilestones: 0, sparkDates: [] };
+
+export interface Moment {
+  id: string;
+  sessionId: string;
+  mediaId: string;
+  promptText: string;
+  audioRef: string; // IndexedDB key in the existing blob store
+  durationMs: number;
+  createdAt: string; // ISO
+}
+
+export interface PreferenceTap {
+  pairId: string;
+  choice: "a" | "b";
+  at: string;
+}
+
+export interface Settings {
+  storyMomentsConsented: boolean;
+}

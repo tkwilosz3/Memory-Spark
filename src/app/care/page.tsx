@@ -1,11 +1,82 @@
 "use client";
 import { useEffect, useState } from "react";
-import { AppState, loadState, addMedia, addPack } from "@/lib/store/local";
-import { putBlob } from "@/lib/store/media";
+import {
+  AppState,
+  loadState,
+  addMedia,
+  addPack,
+  deleteMoment,
+  setStoryConsent,
+} from "@/lib/store/local";
+import { putBlob, getBlobUrl, deleteBlob } from "@/lib/store/media";
 import { generatePack } from "@/lib/packgen";
 import { SAMPLE_FAMILY } from "@/lib/sample-family";
-import { MediaItem } from "@/lib/types";
+import { TOT_PAIRS } from "@/lib/banks";
+import { MediaItem, Moment } from "@/lib/types";
 import MemoryTree from "@/components/MemoryTree";
+
+function friendlyDate(iso: string): string {
+  return new Date(iso).toLocaleDateString("en-US", {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+  });
+}
+
+function MomentCard({
+  moment,
+  media,
+  onDelete,
+}: {
+  moment: Moment;
+  media: MediaItem | undefined;
+  onDelete: (m: Moment) => void;
+}) {
+  const [photoUrl, setPhotoUrl] = useState("");
+  const [audioUrl, setAudioUrl] = useState("");
+  useEffect(() => {
+    let live = true;
+    if (media) getBlobUrl(media.blobRef).then((u) => live && setPhotoUrl(u));
+    getBlobUrl(moment.audioRef).then((u) => live && setAudioUrl(u));
+    return () => {
+      live = false;
+    };
+  }, [moment.audioRef, media]);
+
+  return (
+    <li className="flex flex-col sm:flex-row gap-4 border border-stone-200 rounded-xl p-4">
+      {photoUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={photoUrl}
+          alt={media?.personName ?? "Family memory"}
+          className="w-24 h-24 rounded-lg object-cover flex-shrink-0"
+        />
+      ) : (
+        <div className="w-24 h-24 rounded-lg bg-stone-100 flex items-center justify-center text-3xl flex-shrink-0">
+          📷
+        </div>
+      )}
+      <div className="flex-1 min-w-0 space-y-2">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="font-medium text-stone-900">{moment.promptText}</p>
+            <p className="text-sm text-stone-600">{friendlyDate(moment.createdAt)}</p>
+          </div>
+          <button
+            onClick={() => onDelete(moment)}
+            title="Delete this story"
+            aria-label="Delete this story"
+            className="text-stone-400 hover:text-red-700 text-lg transition-colors flex-shrink-0"
+          >
+            🗑
+          </button>
+        </div>
+        {audioUrl && <audio controls src={audioUrl} className="w-full" preload="metadata" />}
+      </div>
+    </li>
+  );
+}
 
 export default function Care() {
   const [state, setState] = useState<AppState | null>(null);
@@ -30,6 +101,36 @@ export default function Care() {
       if (g.correctFirstTry && g.targetPerson)
         recognized.set(g.targetPerson, (recognized.get(g.targetPerson) ?? 0) + 1);
   const topRecognized = [...recognized.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3);
+
+  const allMedia = [...SAMPLE_FAMILY, ...state.media];
+  const moments = [...state.moments].sort(
+    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+  );
+
+  // Preference insights: count taps per chosen side, joined to TOT_PAIRS.
+  const prefCounts = new Map<string, { a: number; b: number }>();
+  for (const p of state.preferences) {
+    const c = prefCounts.get(p.pairId) ?? { a: 0, b: 0 };
+    c[p.choice]++;
+    prefCounts.set(p.pairId, c);
+  }
+  const insights = [...prefCounts.entries()]
+    .flatMap(([pairId, c]) => {
+      const pair = TOT_PAIRS.find((t) => t.id === pairId);
+      if (!pair) return []; // skip pairs that no longer resolve
+      const total = c.a + c.b;
+      const side = c.a >= c.b ? pair.a : pair.b;
+      const count = Math.max(c.a, c.b);
+      return [{ pairId, side, count, total }];
+    })
+    .sort((x, y) => y.count - x.count)
+    .slice(0, 5);
+
+  async function handleDeleteMoment(m: Moment) {
+    if (!confirm("Delete this story? It will be gone from this device.")) return;
+    setState(deleteMoment(m.id));
+    await deleteBlob(m.audioRef); // best-effort
+  }
 
   async function saveMedia() {
     if (!pendingFile || !form.personName) return;
@@ -86,6 +187,80 @@ export default function Care() {
             </p>
           )}
         </section>
+
+        {!state.settings.storyMomentsConsented ? (
+          <section className="bg-white rounded-2xl shadow-sm border border-stone-200 p-6">
+            <h2 className="text-xl font-semibold text-stone-900 mb-2">Save her stories?</h2>
+            <p className="text-stone-700">
+              When she talks about a photo during play, MemorySpark can keep a short recording of
+              her voice — a story told in her own words, saved for the family.
+            </p>
+            <ul className="text-stone-700 mt-3 space-y-1">
+              <li>🎙️ Her voice is recorded only during play, when she&apos;s telling a story.</li>
+              <li>🏠 Recordings stay only on this device — they never leave it.</li>
+              <li>🗑 You can delete any story, anytime, with one tap.</li>
+            </ul>
+            <p className="text-stone-700 mt-3">
+              Please tell her that her stories are being saved for the family — she may love
+              knowing they&apos;ll be treasured.
+            </p>
+            <button
+              onClick={() => setState(setStoryConsent(true))}
+              className="mt-4 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg px-6 py-3 font-semibold transition-colors"
+            >
+              Yes, save our stories
+            </button>
+          </section>
+        ) : (
+          <section className="bg-white rounded-2xl shadow-sm border border-stone-200 p-6 space-y-4">
+            <div>
+              <h2 className="text-xl font-semibold text-stone-900">Memory Moments</h2>
+              <p className="text-stone-600 mt-1">Her stories, in her voice.</p>
+            </div>
+            {moments.length === 0 ? (
+              <p className="text-stone-700">
+                After her next session, her stories will appear here.
+              </p>
+            ) : (
+              <ul className="space-y-4">
+                {moments.map((m) => (
+                  <MomentCard
+                    key={m.id}
+                    moment={m}
+                    media={allMedia.find((x) => x.id === m.mediaId)}
+                    onDelete={handleDeleteMoment}
+                  />
+                ))}
+              </ul>
+            )}
+            <div className="flex items-center justify-between border-t border-stone-100 pt-3">
+              <span className="text-sm text-stone-600">Story saving is on</span>
+              <button
+                onClick={() => setState(setStoryConsent(false))}
+                className="text-sm text-stone-500 hover:text-stone-800 underline transition-colors"
+              >
+                Turn off
+              </button>
+            </div>
+          </section>
+        )}
+
+        {state.preferences.length >= 3 && insights.length > 0 && (
+          <section className="bg-white rounded-2xl shadow-sm border border-stone-200 p-6">
+            <h2 className="text-xl font-semibold text-stone-900 mb-2">Little things she loves</h2>
+            <ul className="text-stone-800 space-y-2 text-lg">
+              {insights.map((i) => (
+                <li key={i.pairId}>
+                  {i.side.emoji} She picks {i.side.label.toLowerCase()}{" "}
+                  {i.count === i.total ? "every time" : "most of the time"} ({i.count} of {i.total})
+                </li>
+              ))}
+            </ul>
+            <p className="text-stone-600 mt-3">
+              💡 Small joys like these can make a visit sparkle — maybe bring one along next time.
+            </p>
+          </section>
+        )}
 
         <section className="bg-white rounded-2xl shadow-sm border border-stone-200 p-6 flex flex-col sm:flex-row items-center gap-6">
           <MemoryTree milestones={state.progress.treeMilestones} />
