@@ -34,6 +34,7 @@ export async function startRecording(): Promise<RecordingHandle> {
   });
 
   recorder.addEventListener("stop", () => {
+    releaseTracks();
     if (resolveStop) {
       resolveStop(makeBlob());
       resolveStop = null;
