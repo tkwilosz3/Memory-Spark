@@ -1,14 +1,40 @@
-import { EMPTY_PROGRESS, GamePack, MediaItem, Progress, SessionResult } from "../types";
+import {
+  EMPTY_PROGRESS,
+  GamePack,
+  MediaItem,
+  Moment,
+  PreferenceTap,
+  Progress,
+  Settings,
+  SessionResult,
+} from "../types";
 
 export interface AppState {
   media: MediaItem[];
   packs: GamePack[];
   sessions: SessionResult[];
   progress: Progress;
+  moments: Moment[];
+  preferences: PreferenceTap[];
+  settings: Settings;
 }
 
 const KEY = "memoryspark.v1";
-const empty = (): AppState => ({ media: [], packs: [], sessions: [], progress: { ...EMPTY_PROGRESS } });
+const empty = (): AppState => ({
+  media: [], packs: [], sessions: [],
+  progress: { ...EMPTY_PROGRESS },
+  moments: [], preferences: [],
+  settings: { storyMomentsConsented: false },
+});
+
+function withDefaults(s: AppState): AppState {
+  return {
+    ...s,
+    moments: s.moments ?? [],
+    preferences: s.preferences ?? [],
+    settings: s.settings ?? { storyMomentsConsented: false },
+  };
+}
 
 let memoryFallback: AppState | null = null;
 
@@ -27,13 +53,13 @@ export function loadState(): AppState {
   // Once we've fallen back to in-memory state this session (e.g. a prior
   // save hit a quota error), keep reading from it — the persisted copy in
   // localStorage is stale and would otherwise silently lose writes.
-  if (memoryFallback) return memoryFallback;
-  if (!storageAvailable()) return memoryFallback ?? (memoryFallback = empty());
+  if (memoryFallback) return withDefaults(memoryFallback);
+  if (!storageAvailable()) return withDefaults(memoryFallback ?? (memoryFallback = empty()));
   try {
     const raw = window.localStorage.getItem(KEY);
-    return raw ? (JSON.parse(raw) as AppState) : empty();
+    return withDefaults(raw ? (JSON.parse(raw) as AppState) : empty());
   } catch {
-    return memoryFallback ?? (memoryFallback = empty());
+    return withDefaults(memoryFallback ?? (memoryFallback = empty()));
   }
 }
 
@@ -74,6 +100,34 @@ export function recordSession(r: SessionResult, starsEarned: number, treeDelta: 
         : [...s.progress.sparkDates, day],
     },
   };
+  saveState(next);
+  return next;
+}
+
+export function addMoment(m: Moment): AppState {
+  const s = loadState();
+  const next = { ...s, moments: [...s.moments, m] };
+  saveState(next);
+  return next;
+}
+
+export function deleteMoment(id: string): AppState {
+  const s = loadState();
+  const next = { ...s, moments: s.moments.filter((m) => m.id !== id) };
+  saveState(next);
+  return next;
+}
+
+export function addPreference(p: PreferenceTap): AppState {
+  const s = loadState();
+  const next = { ...s, preferences: [...s.preferences, p] };
+  saveState(next);
+  return next;
+}
+
+export function setStoryConsent(v: boolean): AppState {
+  const s = loadState();
+  const next = { ...s, settings: { ...s.settings, storyMomentsConsented: v } };
   saveState(next);
   return next;
 }
