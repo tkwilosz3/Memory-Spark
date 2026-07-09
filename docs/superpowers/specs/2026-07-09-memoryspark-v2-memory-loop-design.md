@@ -45,6 +45,8 @@ All recognition-only, no typing, 1–2 taps, always-win by construction, buildab
 | **Memory Pairs** | Flip-match, 4 cards (6 at adaptive high) | Auto-settle reveals all matches after 8 flips without completion | Family photos (duplicated pairs) |
 | **Finish the Saying** | Proverb/lyric with tap-to-complete (2–3 options) | 2-miss redirect → highlight → next tap wins | Bundled bank (~30 era-appropriate proverbs/sayings) |
 | **Season Sense** | "It's {month}. Which of these feels like {season} to you?" — 4 seasonal images | Framed as opinion — any tap praised, seasonal image confirmed warmly | Bundled seasonal SVGs; current date from device |
+| **Crossword Lite** | Small crossword grid (3–4 intersecting words, all pre-filled except one slot); clue spoken + shown; tap one of 2–3 word choices to fill it | 2-miss redirect → highlight correct choice → next tap wins | Bundled bank (~15 mini-puzzles from era words: kitchen, garden, music, family terms) |
+| **Word Search Lite** | 6×6 letter grid; one familiar word at a time, shown + spoken; tap anywhere on the hidden word's placement to reveal it | Single generous tap target (whole word span); after 2 misses the word shimmers; next tap wins | Bundled word list (era-familiar nouns) + family first names |
 
 Preference taps from This or That are logged (`{pairId, choice, at}`) and surfaced on the dashboard as gentle insights ("She picked the beach every time 🌊").
 
@@ -58,7 +60,7 @@ Preference taps from This or That are logged (`{pairId, choice, at}`) and surfac
 
 ## 5. Data model changes
 
-- `GameType` union += `"this-or-that" | "memory-pairs" | "finish-saying" | "season-sense" | "story-moment"`.
+- `GameType` union += `"this-or-that" | "memory-pairs" | "finish-saying" | "season-sense" | "crossword-lite" | "word-search" | "story-moment"`.
 - New `Moment { id, sessionId, mediaId, promptText, audioRef, durationMs, createdAt }`; `AppState.moments: Moment[]`.
 - New `PreferenceTap { pairId, choice, at }`; `AppState.preferences: PreferenceTap[]`.
 - `AppState.settings: { storyMomentsConsented: boolean }` (default false).
