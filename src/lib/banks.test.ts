@@ -23,6 +23,7 @@ describe("content banks", () => {
       expect(c.choices).toContain(c.answer);
       expect(c.choices).toHaveLength(3);
       expect(c.gridWords.length).toBeGreaterThanOrEqual(2);
+      expect(c.answer).toMatch(/^[A-Z]{3,6}$/);
     }
   });
   it("search words are 3-6 letters uppercase", () => {
