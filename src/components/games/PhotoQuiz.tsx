@@ -6,13 +6,16 @@ import { praiseFor, redirectFor, FATIGUE_TIMEOUT_MS, MAX_TIMEOUTS } from "@/lib/
 
 export interface GameProps {
   gameIndex: number;
+  /** Timeouts already accrued earlier in this session; the game winds down as
+   *  soon as priorTimeouts + its own timeouts reaches the session budget. */
+  priorTimeouts: number;
   target: MediaItem;
   choices: MediaItem[]; // includes target
   resolveUrl: (ref: string) => Promise<string>;
   onDone: (r: GameResult) => void;
 }
 
-export default function PhotoQuiz({ gameIndex, target, choices, resolveUrl, onDone }: GameProps) {
+export default function PhotoQuiz({ gameIndex, priorTimeouts, target, choices, resolveUrl, onDone }: GameProps) {
   const [urls, setUrls] = useState<Record<string, string>>({});
   const [attempt, setAttempt] = useState(0);
   const [won, setWon] = useState(false);
@@ -35,8 +38,10 @@ export default function PhotoQuiz({ gameIndex, target, choices, resolveUrl, onDo
     clearTimeout(timer.current);
     timer.current = setTimeout(() => {
       timeouts.current += 1;
-      if (timeouts.current >= MAX_TIMEOUTS) {
+      if (priorTimeouts + timeouts.current >= MAX_TIMEOUTS) {
         // Gently wind down: end with praise instead of re-prompting forever.
+        // Counts the whole session's timeouts so the 2-timeout fatigue exit
+        // holds even when the idling spans two games.
         finish(false);
         return;
       }

@@ -5,7 +5,7 @@ import { speak } from "@/lib/speech";
 import { praiseFor, redirectFor, FATIGUE_TIMEOUT_MS, MAX_TIMEOUTS } from "@/lib/session";
 import type { GameProps } from "./PhotoQuiz";
 
-export default function NameDrag({ gameIndex, target, choices, resolveUrl, onDone }: GameProps) {
+export default function NameDrag({ gameIndex, priorTimeouts, target, choices, resolveUrl, onDone }: GameProps) {
   const [urls, setUrls] = useState<Record<string, string>>({});
   const [locked, setLocked] = useState<Record<string, boolean>>({}); // photoId -> matched
   const [selectedName, setSelectedName] = useState<string | null>(null);
@@ -37,8 +37,10 @@ export default function NameDrag({ gameIndex, target, choices, resolveUrl, onDon
     clearTimeout(timer.current);
     timer.current = setTimeout(() => {
       timeouts.current += 1;
-      if (timeouts.current >= MAX_TIMEOUTS) {
+      if (priorTimeouts + timeouts.current >= MAX_TIMEOUTS) {
         // Gently wind down: place the remaining names and end with praise.
+        // Counts the whole session's timeouts so the 2-timeout fatigue exit
+        // holds even when the idling spans two games.
         autoComplete();
         return;
       }
@@ -77,7 +79,9 @@ export default function NameDrag({ gameIndex, target, choices, resolveUrl, onDon
   }
 
   function place(name: string, photo: MediaItem) {
-    if (wonRef.current || locked[photo.id]) return;
+    // Once the 4-miss auto-complete is scheduled, ignore placements during its
+    // 900ms settle so no extra state update or second finish() slips in.
+    if (wonRef.current || locked[photo.id] || missCount.current >= 4) return;
     armTimer();
     setSelectedName(null);
     if (name === photo.personName) {
@@ -107,7 +111,7 @@ export default function NameDrag({ gameIndex, target, choices, resolveUrl, onDon
   }
 
   function tapChip(name: string) {
-    if (wonRef.current) return;
+    if (wonRef.current || missCount.current >= 4) return;
     armTimer();
     if (choices.some((c) => c.personName === name && locked[c.id])) return; // already placed
     setSelectedName(selectedName === name ? null : name);

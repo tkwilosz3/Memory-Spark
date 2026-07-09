@@ -17,7 +17,19 @@ export function generatePack(media: MediaItem[], packId: string, createdAt: stri
     games.push({ gameType: "picture-puzzle", mediaIds: [photos[photos.length - 1].id] });
   }
   if (audio.length >= 1 && photos.length >= 2) {
-    games.push({ gameType: "song-match", mediaIds: [audio[0].id, ...photos.slice(0, 3).map((m) => m.id)] });
+    // SongMatch's correct answer is the FIRST photo in mediaIds, so it must be
+    // the photo tagged with the audio's person — otherwise the game marks the
+    // wrong face correct while recording the audio person's name.
+    const clip = audio[0];
+    const match = photos.find((p) => p.personName === clip.personName);
+    if (match) {
+      const distractors = photos.filter((p) => p.id !== match.id).slice(0, 2);
+      games.push({
+        gameType: "song-match",
+        mediaIds: [clip.id, match.id, ...distractors.map((m) => m.id)],
+      });
+    }
+    // No photo of the audio's person → no valid recognition game; skip it.
   }
 
   return { id: packId, createdAt, games: games.slice(0, 4) };

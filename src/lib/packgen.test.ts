@@ -27,6 +27,31 @@ describe("generatePack", () => {
     expect(pack.games.some((g) => g.gameType === "song-match")).toBe(true);
   });
 
+  it("puts the audio person's photo first so the correct answer matches the tag", () => {
+    // Anna (sample-3) is NOT the first sorted photo, so a naive slice would mark
+    // the wrong face correct.
+    const audio: MediaItem = {
+      id: "a1", kind: "audio", blobRef: "a1", isSample: false,
+      personName: "Anna", relation: "Daughter", era: "1980s", uploadedAt: "2026-07-07T00:00:00Z",
+    };
+    const pack = generatePack([...SAMPLE_FAMILY, audio], "p3", "2026-07-07T00:00:00Z");
+    const song = pack.games.find((g) => g.gameType === "song-match");
+    expect(song).toBeDefined();
+    const annaId = SAMPLE_FAMILY.find((m) => m.personName === "Anna")!.id;
+    expect(song!.mediaIds[0]).toBe("a1"); // audio clip
+    expect(song!.mediaIds[1]).toBe(annaId); // correct photo = the audio person
+    expect(song!.mediaIds).not.toContain(undefined);
+  });
+
+  it("skips song-match when no photo matches the audio person", () => {
+    const audio: MediaItem = {
+      id: "a1", kind: "audio", blobRef: "a1", isSample: false,
+      personName: "Stranger", relation: "Friend", era: "1990s", uploadedAt: "2026-07-07T00:00:00Z",
+    };
+    const pack = generatePack([...SAMPLE_FAMILY, audio], "p4", "2026-07-07T00:00:00Z");
+    expect(pack.games.some((g) => g.gameType === "song-match")).toBe(false);
+  });
+
   it("sample family has 6 tagged photos", () => {
     expect(SAMPLE_FAMILY).toHaveLength(6);
     for (const m of SAMPLE_FAMILY) {

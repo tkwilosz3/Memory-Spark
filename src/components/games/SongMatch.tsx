@@ -6,7 +6,7 @@ import { praiseFor, redirectFor, FATIGUE_TIMEOUT_MS, MAX_TIMEOUTS } from "@/lib/
 import type { GameProps } from "./PhotoQuiz";
 
 /** `target` is the audio item; `choices` are photos and choices[0] is the match (pack order). */
-export default function SongMatch({ gameIndex, target, choices, resolveUrl, onDone }: GameProps) {
+export default function SongMatch({ gameIndex, priorTimeouts, target, choices, resolveUrl, onDone }: GameProps) {
   const [urls, setUrls] = useState<Record<string, string>>({});
   const [attempt, setAttempt] = useState(0);
   const [won, setWon] = useState(false);
@@ -41,8 +41,10 @@ export default function SongMatch({ gameIndex, target, choices, resolveUrl, onDo
     clearTimeout(timer.current);
     timer.current = setTimeout(() => {
       timeouts.current += 1;
-      if (timeouts.current >= MAX_TIMEOUTS) {
+      if (priorTimeouts + timeouts.current >= MAX_TIMEOUTS) {
         // Gently wind down: end with praise instead of re-prompting forever.
+        // Counts the whole session's timeouts so the 2-timeout fatigue exit
+        // holds even when the idling spans two games.
         finish(false);
         return;
       }

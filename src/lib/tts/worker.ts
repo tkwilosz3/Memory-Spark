@@ -50,6 +50,18 @@ class SupertonicWorker {
 
       this.proc = proc;
 
+      // Writing to a dead worker's stdin emits EPIPE; without a listener that
+      // throws and crashes the whole Next.js process. Swallow it here.
+      proc.stdin.on("error", (err) => {
+        console.error("Supertonic worker stdin error:", err);
+      });
+      // Drain stderr. stdio is fully piped, so if a chatty ML runtime fills the
+      // ~64KB stderr pipe buffer with nothing reading it, the child blocks and
+      // every subsequent synthesis request times out.
+      proc.stderr.on("data", (data) => {
+        console.error(`Supertonic worker stderr: ${String(data).trimEnd()}`);
+      });
+
       let settled = false;
 
       const rl = createInterface({ input: proc.stdout });

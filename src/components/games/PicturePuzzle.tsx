@@ -13,7 +13,7 @@ const SOLVED: number[] = [0, 1, 2, 3];
 // background-position for each quadrant of a 200%-sized image
 const QUADRANT_POS = ["0% 0%", "100% 0%", "0% 100%", "100% 100%"];
 
-export default function PicturePuzzle({ gameIndex, target, resolveUrl, onDone }: PuzzleProps) {
+export default function PicturePuzzle({ gameIndex, priorTimeouts, target, resolveUrl, onDone }: PuzzleProps) {
   const [url, setUrl] = useState("");
   const [tiles, setTiles] = useState<number[]>(SHUFFLED);
   const [selected, setSelected] = useState<number | null>(null);
@@ -36,8 +36,10 @@ export default function PicturePuzzle({ gameIndex, target, resolveUrl, onDone }:
     clearTimeout(timer.current);
     timer.current = setTimeout(() => {
       timeouts.current += 1;
-      if (timeouts.current >= MAX_TIMEOUTS) {
+      if (priorTimeouts + timeouts.current >= MAX_TIMEOUTS) {
         // Gently wind down: settle the picture and end with praise.
+        // Counts the whole session's timeouts so the 2-timeout fatigue exit
+        // holds even when the idling spans two games.
         setTiles(SOLVED);
         finish(false);
         return;
@@ -67,7 +69,9 @@ export default function PicturePuzzle({ gameIndex, target, resolveUrl, onDone }:
   }
 
   function tapTile(i: number) {
-    if (wonRef.current) return;
+    // Once the 6-swap auto-solve is scheduled, ignore taps during its 900ms
+    // settle so no extra swap or second finish() slips in.
+    if (wonRef.current || swaps.current >= 6) return;
     armTimer();
     if (selected === null) {
       setSelected(i);

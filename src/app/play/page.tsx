@@ -108,7 +108,10 @@ export default function Play() {
 
   const spec = pack!.games[gameIndex];
   const items = spec.mediaIds.map(byId);
-  const common = { gameIndex, resolveUrl: getBlobUrl, onDone: onGameDone };
+  // Timeouts accrued in earlier games this session, so a game can wind the
+  // session down the moment the running total reaches the fatigue budget.
+  const priorTimeouts = results.reduce((t, g) => t + g.timeouts, 0);
+  const common = { gameIndex, priorTimeouts, resolveUrl: getBlobUrl, onDone: onGameDone };
   // Adaptive difficulty: cap the number of choices shown. The target is
   // always index 0 in pack order, so slicing never drops it.
   const quizChoices = items.slice(0, Math.max(2, adaptive.optionCount));

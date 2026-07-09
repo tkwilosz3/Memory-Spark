@@ -9,6 +9,11 @@ export const runtime = "nodejs";
 const CACHE_DIR = path.join(process.cwd(), ".tts-cache");
 const MAX_TEXT_LENGTH = 300;
 
+// De-duplicate concurrent synthesis for the same text hash. Without this, two
+// simultaneous requests both miss the cache and both drive the worker to write
+// the same file, racing on the WAV.
+const inflight = new Map<string, Promise<void>>();
+
 export async function GET(request: NextRequest): Promise<NextResponse> {
   const text = request.nextUrl.searchParams.get("text")?.trim() ?? "";
 
@@ -28,8 +33,15 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
 
     const cached = await stat(cachePath).catch(() => null);
     if (!cached) {
-      const worker = getSupertonicWorker();
-      await worker.synthesize(text, voice, cachePath);
+      let promise = inflight.get(hash);
+      if (!promise) {
+        const worker = getSupertonicWorker();
+        promise = worker.synthesize(text, voice, cachePath).finally(() => {
+          inflight.delete(hash);
+        });
+        inflight.set(hash, promise);
+      }
+      await promise;
     }
 
     const wav = await readFile(cachePath);
