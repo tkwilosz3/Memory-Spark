@@ -16,6 +16,9 @@ const NAME_FREE_FALLBACKS: Array<[RegExp, string]> = [
     /^Let's put .+'s picture together\. Tap two pieces to swap them\.$/,
     "Let's put this picture together. Tap two pieces to swap them.",
   ],
+  [/^You found .+!$/, "You found them!"],
+  [/^What do you love about .+\?$/, "What do you love about this person?"],
+  [/^What would you like to tell .+ right now\?$/, "What would you like to tell them right now?"],
 ];
 
 /** Resolve text to a pre-rendered static clip URL, applying name-free fallbacks. */
