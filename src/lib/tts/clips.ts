@@ -29,6 +29,7 @@ export const CLIPS: Record<string, string> = {
   "You found them!": "6e3cedbea13cb193f73df313be3bf60fd93e2ec6",
   "What do you love about this person?": "e7ab925ca231487a4c02d18b1ba28e6e6398d367",
   "What would you like to tell them right now?": "e0ce54529137d36e18809b229533a6aa56797cd3",
+  "Does this bring back memories? What was that time like?": "7c5762f214b04aeaaeb235474bd6698f39e9ec39",
   "Great memory!": "8bfee275b0188ea7c10214889d15dbf8692b10c8",
   "Wonderful! You found them!": "699f7957867c8d055ee97aa2398d4dc1763d01f3",
   "Beautiful! That's exactly right!": "e86c95c59933dbf1575f89684fa63cc691e40330",

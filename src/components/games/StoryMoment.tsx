@@ -49,10 +49,14 @@ export default function StoryMoment({
   const momentId = `moment-${sessionId}-${gameIndex}`;
 
   useEffect(() => {
-    resolveUrl(target.blobRef).then(setPhotoUrl);
+    let live = true;
+    resolveUrl(target.blobRef).then((url) => {
+      if (live) setPhotoUrl(url);
+    });
     speak(promptText);
     armSilenceTimer();
     return () => {
+      live = false;
       clearTimeout(timer.current);
       // Unmount mid-recording (session wind-down): release the mic quietly.
       handle.current?.cancel();

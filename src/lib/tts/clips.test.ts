@@ -3,6 +3,7 @@ import { CLIPS } from "./clips";
 import { SAYINGS, CROSSWORDS, TOT_PAIRS, SEARCH_WORDS, seasonForMonth } from "../banks";
 import { SAMPLE_FAMILY } from "../sample-family";
 import { STORY_TEMPLATES } from "../prompts";
+import { NAME_FREE_FALLBACK_TARGETS } from "../speech";
 
 const MONTH_NAMES = [
   "January", "February", "March", "April", "May", "June",
@@ -76,6 +77,10 @@ describe("tts clip coverage", () => {
     for (const person of SAMPLE_FAMILY) {
       expectClip(`You found ${person.personName}!`);
     }
+  });
+
+  it("has a clip for every name-free fallback target (custom names/eras)", () => {
+    for (const target of NAME_FREE_FALLBACK_TARGETS) expectClip(target);
   });
 
   it("has the MemoryPairs/CrosswordLite/FinishSaying/SeasonSense/ThisOrThat static lines", () => {

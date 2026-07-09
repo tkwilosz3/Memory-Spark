@@ -21,7 +21,11 @@ const PERM_4 = [2, 0, 3, 1];
 const PERM_6 = [4, 1, 5, 2, 0, 3];
 const MAX_FLIPS = 8;
 
-export default function MemoryPairs({ gameIndex, priorTimeouts, media, resolveUrl, onDone }: MemoryPairsProps) {
+export default function MemoryPairs({ gameIndex, priorTimeouts, media: rawMedia, resolveUrl, onDone }: MemoryPairsProps) {
+  // Clamp to the supported 2-or-3 pairs (4/6 cards). More than 3 would render a
+  // 4-card board while the win check still expects every id matched — an
+  // unwinnable game. The layout/win logic all keys off this clamped list.
+  const media = rawMedia.slice(0, 3);
   const cards = layout(media);
   const [urls, setUrls] = useState<Record<string, string>>({});
   const [flipped, setFlipped] = useState<number[]>([]); // positions currently face-up, unmatched
@@ -30,6 +34,7 @@ export default function MemoryPairs({ gameIndex, priorTimeouts, media, resolveUr
   const start = useRef(Date.now());
   const timeouts = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const mismatchTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const wonRef = useRef(false);
   const flips = useRef(0);
   const mismatches = useRef(0);
@@ -41,12 +46,17 @@ export default function MemoryPairs({ gameIndex, priorTimeouts, media, resolveUr
       onDone({ gameType: "memory-pairs", targetPerson: "", correctFirstTry: true, durationMs: 0, timeouts: 0 });
       return;
     }
-    Promise.all(media.map(async (m) => [m.id, await resolveUrl(m.blobRef)] as const)).then((pairs) =>
-      setUrls(Object.fromEntries(pairs))
-    );
+    let live = true;
+    Promise.all(media.map(async (m) => [m.id, await resolveUrl(m.blobRef)] as const)).then((pairs) => {
+      if (live) setUrls(Object.fromEntries(pairs));
+    });
     speak("Let's find the matching pairs. Tap a card to turn it over.");
     armTimer();
-    return () => clearTimeout(timer.current);
+    return () => {
+      live = false;
+      clearTimeout(timer.current);
+      clearTimeout(mismatchTimer.current);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -120,7 +130,7 @@ export default function MemoryPairs({ gameIndex, priorTimeouts, media, resolveUr
       speak(redirectFor(mismatches.current));
       mismatches.current += 1;
       locked.current = true;
-      setTimeout(() => {
+      mismatchTimer.current = setTimeout(() => {
         locked.current = false;
         setFlipped([]);
         budgetCheck();

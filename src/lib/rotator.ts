@@ -38,13 +38,17 @@ export function buildSession(
   const games: GameSpec[] = [first, second, third];
 
   if (opts.storyEnabled) {
-    const targetId = first.mediaIds[0];
-    const targetMedia = media.find((m) => m.id === targetId);
+    // Target the person's PHOTO, not the first media id. For song-match the
+    // spec is [audioClip, matchingPhoto, ...], so mediaIds[0] is audio — a
+    // story built on it would render the audio blob as a photo and save the
+    // moment against the clip. Pick the first photo in the game's media.
+    const firstMedia = first.mediaIds.map((id) => media.find((m) => m.id === id));
+    const targetMedia = firstMedia.find((m) => m?.kind === "photo") ?? firstMedia[0];
     if (targetMedia) {
       const prompt = storyPromptFor(targetMedia, sessionCount);
       const storySpec: GameSpec = {
         gameType: "story-moment",
-        mediaIds: [targetId],
+        mediaIds: [targetMedia.id],
         contentId: prompt.id,
       };
       games.splice(1, 0, storySpec);

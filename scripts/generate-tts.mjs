@@ -93,6 +93,8 @@ const FIXED = [
   // Name-free story generics (templates without {name}/{era})
   "What do you love about this person?",
   "What would you like to tell them right now?",
+  // Era-free fallback for custom/blank eras (avoids speaking a wrong decade).
+  "Does this bring back memories? What was that time like?",
 ];
 
 const perName = (name) => [

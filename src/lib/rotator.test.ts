@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildSession } from "./rotator";
 import { generatePack } from "./packgen";
 import { SAMPLE_FAMILY } from "./sample-family";
+import { GamePack, MediaItem } from "./types";
 
 const pack = generatePack(SAMPLE_FAMILY, "p1", "2026-07-09T00:00:00Z");
 const opts = { storyEnabled: true, monthIndex: 6 };
@@ -37,5 +38,21 @@ describe("session rotator", () => {
   });
   it("is deterministic", () => {
     expect(buildSession(pack, SAMPLE_FAMILY, 3, opts)).toEqual(buildSession(pack, SAMPLE_FAMILY, 3, opts));
+  });
+  it("song-match story targets the matching photo, not the audio clip", () => {
+    // packgen emits song-match mediaIds as [audioClip, matchingPhoto, ...].
+    const audio: MediaItem = {
+      id: "a1", kind: "audio", blobRef: "a1", isSample: false,
+      personName: "Rose", relation: "Wife", era: "1960s", uploadedAt: "2026-07-09T00:00:00Z",
+    };
+    const photo = SAMPLE_FAMILY[0]; // Rose's photo, id "sample-1"
+    const songPack: GamePack = {
+      id: "sp", createdAt: "2026-07-09T00:00:00Z",
+      games: [{ gameType: "song-match", mediaIds: [audio.id, photo.id] }],
+    };
+    const plan = buildSession(songPack, [audio, photo], 0, opts);
+    const story = plan.find((g) => g.gameType === "story-moment");
+    expect(story).toBeDefined();
+    expect(story!.mediaIds[0]).toBe(photo.id); // the photo, never the audio clip
   });
 });
