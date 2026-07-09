@@ -128,7 +128,7 @@ class SupertonicWorker {
     this.ready = null;
   }
 
-  async synthesize(text: string, voice: string, outputPath: string): Promise<void> {
+  async synthesize(text: string, voice: string, outputPath: string, speed = 1.5): Promise<void> {
     await this.ensureSpawned();
     const proc = this.proc;
     if (!proc || proc.exitCode !== null || proc.killed) {
@@ -142,7 +142,7 @@ class SupertonicWorker {
     });
 
     try {
-      const request = JSON.stringify({ id, text, output: outputPath, voice }) + "\n";
+      const request = JSON.stringify({ id, text, output: outputPath, voice, speed }) + "\n";
       proc.stdin.write(request);
     } catch (err) {
       this.pending.delete(id);
