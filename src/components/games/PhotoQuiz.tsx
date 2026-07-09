@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { MediaItem, GameResult } from "@/lib/types";
 import { speak } from "@/lib/speech";
-import { praiseFor, redirectFor, FATIGUE_TIMEOUT_MS } from "@/lib/session";
+import { praiseFor, redirectFor, FATIGUE_TIMEOUT_MS, MAX_TIMEOUTS } from "@/lib/session";
 
 export interface GameProps {
   gameIndex: number;
@@ -19,6 +19,7 @@ export default function PhotoQuiz({ gameIndex, target, choices, resolveUrl, onDo
   const start = useRef(Date.now());
   const timeouts = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const wonRef = useRef(false);
 
   useEffect(() => {
     Promise.all(choices.map(async (c) => [c.id, await resolveUrl(c.blobRef)] as const)).then(
@@ -34,13 +35,19 @@ export default function PhotoQuiz({ gameIndex, target, choices, resolveUrl, onDo
     clearTimeout(timer.current);
     timer.current = setTimeout(() => {
       timeouts.current += 1;
+      if (timeouts.current >= MAX_TIMEOUTS) {
+        // Gently wind down: end with praise instead of re-prompting forever.
+        finish(false);
+        return;
+      }
       speak(`Take your time. Can you find ${target.personName}?`);
       armTimer();
     }, FATIGUE_TIMEOUT_MS);
   }
 
   function finish(correctFirstTry: boolean) {
-    if (won) return;
+    if (wonRef.current) return;
+    wonRef.current = true;
     setWon(true);
     clearTimeout(timer.current);
     speak(praiseFor(gameIndex));
@@ -57,7 +64,7 @@ export default function PhotoQuiz({ gameIndex, target, choices, resolveUrl, onDo
   }
 
   function tap(item: MediaItem) {
-    if (won) return;
+    if (wonRef.current) return;
     armTimer();
     if (item.id === target.id || attempt >= 2) return finish(attempt === 0);
     setAttempt(attempt + 1);

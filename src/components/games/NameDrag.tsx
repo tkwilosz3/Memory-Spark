@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { MediaItem, GameResult } from "@/lib/types";
 import { speak } from "@/lib/speech";
-import { praiseFor, redirectFor, FATIGUE_TIMEOUT_MS } from "@/lib/session";
+import { praiseFor, redirectFor, FATIGUE_TIMEOUT_MS, MAX_TIMEOUTS } from "@/lib/session";
 import type { GameProps } from "./PhotoQuiz";
 
 export default function NameDrag({ gameIndex, target, choices, resolveUrl, onDone }: GameProps) {
@@ -37,6 +37,11 @@ export default function NameDrag({ gameIndex, target, choices, resolveUrl, onDon
     clearTimeout(timer.current);
     timer.current = setTimeout(() => {
       timeouts.current += 1;
+      if (timeouts.current >= MAX_TIMEOUTS) {
+        // Gently wind down: place the remaining names and end with praise.
+        autoComplete();
+        return;
+      }
       speak("Take your time. Which name goes with which photo?");
       armTimer();
     }, FATIGUE_TIMEOUT_MS);
@@ -58,6 +63,16 @@ export default function NameDrag({ gameIndex, target, choices, resolveUrl, onDon
         }),
       2500
     );
+  }
+
+  function autoComplete() {
+    if (wonRef.current) return;
+    // Always-win: gently place every remaining name with the same green lock-in.
+    anyMiss.current = true;
+    setLocked(Object.fromEntries(choices.map((c) => [c.id, true])));
+    setSelectedName(null);
+    setHighlightName(null);
+    finish();
   }
 
   function place(name: string, photo: MediaItem) {
@@ -83,6 +98,10 @@ export default function NameDrag({ gameIndex, target, choices, resolveUrl, onDon
       setBouncingName(name);
       setTimeout(() => setBouncingName(null), 700);
       if (misses >= 2) setHighlightName(photo.personName);
+      if (missCount.current >= 4) {
+        // Always-win: after a few tries, gently settle the names into place.
+        setTimeout(autoComplete, 900);
+      }
     }
   }
 

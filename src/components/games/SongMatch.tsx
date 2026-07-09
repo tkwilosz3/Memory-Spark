@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { MediaItem, GameResult } from "@/lib/types";
 import { speak } from "@/lib/speech";
-import { praiseFor, redirectFor, FATIGUE_TIMEOUT_MS } from "@/lib/session";
+import { praiseFor, redirectFor, FATIGUE_TIMEOUT_MS, MAX_TIMEOUTS } from "@/lib/session";
 import type { GameProps } from "./PhotoQuiz";
 
 /** `target` is the audio item; `choices` are photos and choices[0] is the match (pack order). */
@@ -15,6 +15,7 @@ export default function SongMatch({ gameIndex, target, choices, resolveUrl, onDo
   const start = useRef(Date.now());
   const timeouts = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const wonRef = useRef(false);
 
   const correct = choices[0];
 
@@ -40,6 +41,11 @@ export default function SongMatch({ gameIndex, target, choices, resolveUrl, onDo
     clearTimeout(timer.current);
     timer.current = setTimeout(() => {
       timeouts.current += 1;
+      if (timeouts.current >= MAX_TIMEOUTS) {
+        // Gently wind down: end with praise instead of re-prompting forever.
+        finish(false);
+        return;
+      }
       speak("Take your time. Whose song do you think it is?");
       armTimer();
     }, FATIGUE_TIMEOUT_MS);
@@ -54,7 +60,8 @@ export default function SongMatch({ gameIndex, target, choices, resolveUrl, onDo
   }
 
   function finish(correctFirstTry: boolean) {
-    if (won) return;
+    if (wonRef.current) return;
+    wonRef.current = true;
     setWon(true);
     clearTimeout(timer.current);
     audioRef.current?.pause();
@@ -72,7 +79,7 @@ export default function SongMatch({ gameIndex, target, choices, resolveUrl, onDo
   }
 
   function tap(item: MediaItem) {
-    if (won) return;
+    if (wonRef.current) return;
     armTimer();
     if (item.id === correct.id || attempt >= 2) return finish(attempt === 0);
     setAttempt(attempt + 1);

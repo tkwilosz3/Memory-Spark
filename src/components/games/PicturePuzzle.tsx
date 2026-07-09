@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { GameResult } from "@/lib/types";
 import { speak } from "@/lib/speech";
-import { praiseFor, redirectFor, FATIGUE_TIMEOUT_MS } from "@/lib/session";
+import { praiseFor, redirectFor, FATIGUE_TIMEOUT_MS, MAX_TIMEOUTS } from "@/lib/session";
 import type { GameProps } from "./PhotoQuiz";
 
 type PuzzleProps = Omit<GameProps, "choices">;
@@ -36,6 +36,12 @@ export default function PicturePuzzle({ gameIndex, target, resolveUrl, onDone }:
     clearTimeout(timer.current);
     timer.current = setTimeout(() => {
       timeouts.current += 1;
+      if (timeouts.current >= MAX_TIMEOUTS) {
+        // Gently wind down: settle the picture and end with praise.
+        setTiles(SOLVED);
+        finish(false);
+        return;
+      }
       speak("Take your time. Tap two pieces to swap them.");
       armTimer();
     }, FATIGUE_TIMEOUT_MS);
