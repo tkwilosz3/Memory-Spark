@@ -1,0 +1,50 @@
+export type MediaKind = "photo" | "audio";
+
+export interface MediaItem {
+  id: string;
+  kind: MediaKind;
+  /** IndexedDB key for uploaded blobs, or a /public URL for sample media */
+  blobRef: string;
+  isSample: boolean;
+  personName: string;
+  relation: string;
+  era: string;
+  uploadedAt: string; // ISO
+}
+
+export type GameType = "photo-quiz" | "name-drag" | "picture-puzzle" | "song-match";
+
+export interface GameSpec {
+  gameType: GameType;
+  /** media ids involved; first entry is the target */
+  mediaIds: string[];
+}
+
+export interface GamePack {
+  id: string;
+  createdAt: string;
+  games: GameSpec[];
+}
+
+export interface GameResult {
+  gameType: GameType;
+  correctFirstTry: boolean;
+  durationMs: number;
+  timeouts: number;
+}
+
+export interface SessionResult {
+  sessionId: string;
+  startedAt: string;
+  endedAt: string;
+  endedEarly: boolean; // fatigue wind-down
+  games: GameResult[];
+}
+
+export interface Progress {
+  starsTotal: number;
+  treeMilestones: number; // leaves/branches earned; monotonic
+  sparkDates: string[]; // ISO dates (YYYY-MM-DD) with ≥1 session
+}
+
+export const EMPTY_PROGRESS: Progress = { starsTotal: 0, treeMilestones: 0, sparkDates: [] };
