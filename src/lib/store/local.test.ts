@@ -1,6 +1,20 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { loadState, addMedia, recordSession, _resetForTests } from "./local";
 import { MediaItem, SessionResult } from "../types";
+
+const STORAGE_KEY = "memoryspark.v1";
+
+function stubWindow(overrides: Partial<Storage> = {}) {
+  const data = new Map<string, string>();
+  const ls = {
+    getItem: (k: string) => data.get(k) ?? null,
+    setItem: (k: string, v: string) => { data.set(k, v); },
+    removeItem: (k: string) => { data.delete(k); },
+    ...overrides,
+  };
+  (globalThis as any).window = { localStorage: ls };
+  return { data };
+}
 
 const media = (id: string): MediaItem => ({
   id, kind: "photo", blobRef: `/x/${id}.svg`, isSample: false,
@@ -40,5 +54,54 @@ describe("local store", () => {
     const s = recordSession(session("s2"), -5 as number, -2 as number);
     expect(s.progress.starsTotal).toBe(3);
     expect(s.progress.treeMilestones).toBe(1);
+  });
+});
+
+describe("local store with a window/localStorage present", () => {
+  beforeEach(() => _resetForTests());
+
+  afterEach(() => {
+    delete (globalThis as any).window;
+    _resetForTests();
+  });
+
+  it("falls back to empty state when stored value is corrupted JSON", () => {
+    const { data } = stubWindow();
+    data.set(STORAGE_KEY, "{not json");
+
+    const s = loadState();
+    expect(s.media).toEqual([]);
+    expect(s.progress.starsTotal).toBe(0);
+
+    // subsequent writes still work via the memory fallback
+    const next = addMedia(media("corrupt-1"));
+    expect(next.media.map((m) => m.id)).toEqual(["corrupt-1"]);
+  });
+
+  it("falls back to memory when setItem throws (quota exceeded)", () => {
+    stubWindow({
+      setItem: (k: string) => {
+        if (k === STORAGE_KEY) throw new Error("QuotaExceededError");
+      },
+    });
+
+    let result: ReturnType<typeof addMedia> | undefined;
+    expect(() => { result = addMedia(media("quota-1")); }).not.toThrow();
+    expect(result?.media.map((m) => m.id)).toEqual(["quota-1"]);
+
+    // second mutation should also succeed, continuing to use the memory fallback
+    let result2: ReturnType<typeof addMedia> | undefined;
+    expect(() => { result2 = addMedia(media("quota-2")); }).not.toThrow();
+    expect(result2?.media.map((m) => m.id)).toEqual(["quota-1", "quota-2"]);
+  });
+
+  it("reads and writes through a working localStorage", () => {
+    const { data } = stubWindow();
+
+    addMedia(media("real-1"));
+    expect(data.has(STORAGE_KEY)).toBe(true);
+
+    const s = loadState();
+    expect(s.media.map((m) => m.id)).toEqual(["real-1"]);
   });
 });

@@ -24,6 +24,10 @@ function storageAvailable(): boolean {
 }
 
 export function loadState(): AppState {
+  // Once we've fallen back to in-memory state this session (e.g. a prior
+  // save hit a quota error), keep reading from it — the persisted copy in
+  // localStorage is stale and would otherwise silently lose writes.
+  if (memoryFallback) return memoryFallback;
   if (!storageAvailable()) return memoryFallback ?? (memoryFallback = empty());
   try {
     const raw = window.localStorage.getItem(KEY);
