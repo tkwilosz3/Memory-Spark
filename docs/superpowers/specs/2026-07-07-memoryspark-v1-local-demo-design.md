@@ -56,7 +56,7 @@ Ships with a bundled sample family (public-domain/openly-licensed photos + names
   - **Song Match** — tap photo matching a 10-sec clip (only when audio media exists).
 - **Adaptive difficulty:** start at 2 options; widen after 2 consecutive correct, narrow on misses; never announced to the patient.
 - **Always-win mechanics:** every path ends in praise. Wrong taps → gentle redirect ("Let's look again together"); star awarded per completed game regardless of accuracy. No scores, losses, or penalties anywhere in the patient UI.
-- **Voice-first:** Web Speech API `speechSynthesis` for button labels, prompts, and praise. No keys required.
+- **Voice-first:** Supertonic 3 (Supertone on-device ONNX TTS, voice M5) — the same engine as Tres Reader/OpenMontage, via the existing local Python worker (`supertonic3-eval/prototype/supertonic_worker.py`). A Next.js API route (`/api/tts`) keeps a singleton worker process, caches WAVs by text hash in a gitignored `.tts-cache/`, and `speak()` fetches and plays the audio. Supertonic only — no speechSynthesis fallback; on any TTS failure, silent degradation (visuals carry the interaction). Still local-first: no cloud calls. Amended 2026-07-09 per Tres.
 - **Fatigue detection:** 2 timeouts (~20s each) → graceful wind-down screen with soothing exit; session still credited.
 - **UX rules (hard constraints):** touch targets well above 44px; 7:1 contrast palette (WCAG 2.1 AAA); no typing; 1–2 taps/drag max per interaction.
 

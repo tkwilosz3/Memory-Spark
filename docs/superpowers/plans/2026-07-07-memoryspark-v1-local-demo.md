@@ -1148,3 +1148,29 @@ git add -A && git commit -m "fix: issues found in end-to-end verification"
 ```
 
 (Skip commit if nothing changed.)
+
+---
+
+### Task 10: Supertonic 3 TTS (amendment, 2026-07-09)
+
+Replace Web Speech synthesis with Tres's local Supertonic 3 worker (voice M5). Supertonic only — no speechSynthesis fallback; silent degradation on failure.
+
+**Files:**
+- Create: `src/lib/tts/worker.ts` (server-only singleton child-process manager)
+- Create: `src/app/api/tts/route.ts` (GET ?text= → WAV, disk cache)
+- Modify: `src/lib/speech.ts` (speak() fetches /api/tts and plays; cancel-previous semantics)
+- Create: `.env.example`; Modify: `.gitignore` (+ `.tts-cache/`, `.env.local`)
+
+**Worker protocol (verified by smoke test):** spawn `$SUPERTONIC_PYTHON $SUPERTONIC_WORKER` with env `TRES_READER_SUPERTONIC_MODEL_DIR`, `TRES_READER_SUPERTONIC_VOICE`; stdout emits JSON lines — `{"type":"ready",...}` once, then per request `{"type":"result","id","ok",...}`; stdin takes `{"id","text","output","voice"}` lines; writes 16-bit mono 44.1kHz WAV to `output`. Send `__quit__` to exit.
+
+**Env (in .env.local, gitignored; .env.example documents):**
+SUPERTONIC_PYTHON=/Users/treskwilosz/Documents/Codex/2026-06-03/my-speechify-seems-to-be-broken/work/supertonic3-eval/.venv/bin/python
+SUPERTONIC_WORKER=/Users/treskwilosz/Documents/Codex/2026-06-03/my-speechify-seems-to-be-broken/work/supertonic3-eval/prototype/supertonic_worker.py
+SUPERTONIC_MODEL_DIR=/Users/treskwilosz/Documents/Codex/2026-06-03/my-speechify-seems-to-be-broken/work/supertonic3-eval/cache/supertonic3-model
+SUPERTONIC_VOICE=M5
+
+**Route behavior:** sha1(voice+"|"+text) → `.tts-cache/<hash>.wav`; serve if exists; else write via worker (request output = cache path), await matching result id, serve. 400 on missing/overlong (>300 chars) text; 503 JSON on worker failure. Content-Type audio/wav, Cache-Control immutable.
+
+**speak() behavior:** module-level single Audio element; new speak() aborts in-flight fetch (AbortController) and pauses/resets current audio, then fetches `/api/tts?text=`, plays blob URL, revokes on ended. All errors swallowed (patient UI never sees them). SSR-safe (window guard). PRAISE/REDIRECT/etc. unchanged.
+
+**Steps:** implement → `npx tsc --noEmit` && `npm run build` && `npm test` (19/19) → curl smoke: `curl -s -o /tmp/t.wav "localhost:3000/api/tts?text=Great%20memory"` returns RIFF WAV → commit "feat: Supertonic 3 TTS via local worker (voice M5)".
