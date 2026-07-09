@@ -135,8 +135,12 @@ export default function NameDrag({ gameIndex, target, choices, resolveUrl, onDon
               locked[c.id] ? "border-emerald-600" : "border-transparent"
             }`}
           >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={urls[c.id] ?? ""} alt="A family photo" className="w-44 h-48 object-cover" />
+            {urls[c.id] ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={urls[c.id]} alt="A family photo" className="w-44 h-48 object-cover" />
+            ) : (
+              <div className="w-44 h-48 bg-amber-100" aria-hidden="true" />
+            )}
             {locked[c.id] && (
               <span className="absolute bottom-0 inset-x-0 bg-emerald-700 text-white text-3xl font-bold py-2">
                 {c.personName}

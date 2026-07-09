@@ -109,8 +109,12 @@ export default function SongMatch({ gameIndex, target, choices, resolveUrl, onDo
                   : "border-transparent"
             }`}
           >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={urls[c.id] ?? ""} alt={c.personName} className="w-full h-48 object-cover" />
+            {urls[c.id] ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={urls[c.id]} alt={c.personName} className="w-full h-48 object-cover" />
+            ) : (
+              <div className="w-full h-48 bg-amber-100" aria-hidden="true" />
+            )}
           </button>
         ))}
       </div>
