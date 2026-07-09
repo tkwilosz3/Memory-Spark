@@ -28,6 +28,8 @@ export interface GamePack {
 
 export interface GameResult {
   gameType: GameType;
+  /** personName of the game's target media item, for recognition stats */
+  targetPerson: string;
   correctFirstTry: boolean;
   durationMs: number;
   timeouts: number;

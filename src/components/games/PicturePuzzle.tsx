@@ -57,6 +57,7 @@ export default function PicturePuzzle({ gameIndex, target, resolveUrl, onDone }:
       () =>
         onDone({
           gameType: "picture-puzzle",
+          targetPerson: target.personName,
           correctFirstTry,
           durationMs: Date.now() - start.current,
           timeouts: timeouts.current,

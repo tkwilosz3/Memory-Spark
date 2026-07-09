@@ -23,7 +23,7 @@ const media = (id: string): MediaItem => ({
 const session = (id: string): SessionResult => ({
   sessionId: id, startedAt: "2026-07-07T10:00:00Z", endedAt: "2026-07-07T10:06:00Z",
   endedEarly: false,
-  games: [{ gameType: "photo-quiz", correctFirstTry: true, durationMs: 9000, timeouts: 0 }],
+  games: [{ gameType: "photo-quiz", targetPerson: "Joe", correctFirstTry: true, durationMs: 9000, timeouts: 0 }],
 });
 
 describe("local store", () => {

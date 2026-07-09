@@ -57,6 +57,7 @@ export default function NameDrag({ gameIndex, target, choices, resolveUrl, onDon
       () =>
         onDone({
           gameType: "name-drag",
+          targetPerson: target.personName,
           correctFirstTry: !anyMiss.current,
           durationMs: Date.now() - start.current,
           timeouts: timeouts.current,

@@ -55,6 +55,7 @@ export default function PhotoQuiz({ gameIndex, target, choices, resolveUrl, onDo
       () =>
         onDone({
           gameType: "photo-quiz",
+          targetPerson: target.personName,
           correctFirstTry,
           durationMs: Date.now() - start.current,
           timeouts: timeouts.current,

@@ -4,7 +4,7 @@ import { generatePack } from "./packgen";
 import { SAMPLE_FAMILY } from "./sample-family";
 import { GameResult } from "./types";
 
-const g = (correct: boolean): GameResult => ({ gameType: "photo-quiz", correctFirstTry: correct, durationMs: 5000, timeouts: 0 });
+const g = (correct: boolean): GameResult => ({ gameType: "photo-quiz", targetPerson: "Joe", correctFirstTry: correct, durationMs: 5000, timeouts: 0 });
 
 describe("session engine logic", () => {
   it("plans the pack's games in order", () => {

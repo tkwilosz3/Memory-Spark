@@ -70,6 +70,7 @@ export default function SongMatch({ gameIndex, target, choices, resolveUrl, onDo
       () =>
         onDone({
           gameType: "song-match",
+          targetPerson: target.personName,
           correctFirstTry,
           durationMs: Date.now() - start.current,
           timeouts: timeouts.current,
