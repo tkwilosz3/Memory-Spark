@@ -119,7 +119,7 @@ class SupertonicWorker {
   async synthesize(text: string, voice: string, outputPath: string): Promise<void> {
     await this.ensureSpawned();
     const proc = this.proc;
-    if (!proc) {
+    if (!proc || proc.exitCode !== null || proc.killed) {
       throw new Error("Supertonic worker is not running");
     }
 
@@ -129,10 +129,30 @@ class SupertonicWorker {
       this.pending.set(id, { resolve, reject });
     });
 
-    const request = JSON.stringify({ id, text, output: outputPath, voice }) + "\n";
-    proc.stdin.write(request);
+    try {
+      const request = JSON.stringify({ id, text, output: outputPath, voice }) + "\n";
+      proc.stdin.write(request);
+    } catch (err) {
+      this.pending.delete(id);
+      throw err instanceof Error ? err : new Error(String(err));
+    }
 
-    const result = await resultPromise;
+    const timeoutMs = 30_000;
+    let timeoutHandle: ReturnType<typeof setTimeout>;
+    const timeoutPromise = new Promise<never>((_, reject) => {
+      timeoutHandle = setTimeout(() => {
+        this.pending.delete(id);
+        reject(new Error(`Supertonic worker timed out after ${timeoutMs}ms waiting for synthesis result`));
+      }, timeoutMs);
+    });
+
+    let result: WorkerResultMessage;
+    try {
+      result = await Promise.race([resultPromise, timeoutPromise]);
+    } finally {
+      clearTimeout(timeoutHandle!);
+    }
+
     if (!result.ok) {
       throw new Error(result.error ?? "Supertonic worker reported failure");
     }
