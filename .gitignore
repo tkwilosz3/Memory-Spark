@@ -55,3 +55,6 @@ yarn-error.log*
 
 # TTS cache
 .tts-cache/
+.superpowers/
+.agent/
+.claude/
