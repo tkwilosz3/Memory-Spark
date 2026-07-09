@@ -52,3 +52,6 @@ yarn-error.log*
 
 # Replit
 .upm/
+
+# TTS cache
+.tts-cache/
