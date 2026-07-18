@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { GameResult } from "@/lib/types";
 import { speak } from "@/lib/speech";
 import { praiseFor, redirectFor, FATIGUE_TIMEOUT_MS, MAX_TIMEOUTS } from "@/lib/session";
+import { normalizeSquare } from "@/lib/image";
 import type { GameProps } from "./PhotoQuiz";
 
 type PuzzleProps = Omit<GameProps, "choices">;
@@ -13,7 +14,7 @@ const SOLVED: number[] = [0, 1, 2, 3];
 // background-position for each quadrant of a 200%-sized image
 const QUADRANT_POS = ["0% 0%", "100% 0%", "0% 100%", "100% 100%"];
 
-export default function PicturePuzzle({ gameIndex, priorTimeouts, target, resolveUrl, onDone }: PuzzleProps) {
+export default function PicturePuzzle({ gameIndex, target, resolveUrl, onDone }: PuzzleProps) {
   const [url, setUrl] = useState("");
   const [tiles, setTiles] = useState<number[]>(SHUFFLED);
   const [selected, setSelected] = useState<number | null>(null);
@@ -25,7 +26,8 @@ export default function PicturePuzzle({ gameIndex, priorTimeouts, target, resolv
   const wonRef = useRef(false);
 
   useEffect(() => {
-    resolveUrl(target.blobRef).then(setUrl);
+    // Letterbox onto a square first: portrait photos keep their faces.
+    resolveUrl(target.blobRef).then(normalizeSquare).then(setUrl);
     speak(`Let's put ${target.personName}'s picture together. Tap two pieces to swap them.`);
     armTimer();
     return () => clearTimeout(timer.current);
@@ -36,10 +38,8 @@ export default function PicturePuzzle({ gameIndex, priorTimeouts, target, resolv
     clearTimeout(timer.current);
     timer.current = setTimeout(() => {
       timeouts.current += 1;
-      if (priorTimeouts + timeouts.current >= MAX_TIMEOUTS) {
+      if (timeouts.current >= MAX_TIMEOUTS) {
         // Gently wind down: settle the picture and end with praise.
-        // Counts the whole session's timeouts so the 2-timeout fatigue exit
-        // holds even when the idling spans two games.
         setTiles(SOLVED);
         finish(false);
         return;

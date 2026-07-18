@@ -9,9 +9,6 @@ import { addMoment } from "@/lib/store/local";
 
 export interface StoryMomentProps {
   gameIndex: number;
-  /** Timeouts already accrued earlier in this session; the moment winds down
-   *  as soon as priorTimeouts + its own silence re-prompts reaches the budget. */
-  priorTimeouts: number;
   target: MediaItem;
   promptText: string;
   sessionId: string;
@@ -29,7 +26,6 @@ const MAX_RECORDING_MS = 45000;
  */
 export default function StoryMoment({
   gameIndex,
-  priorTimeouts,
   target,
   promptText,
   sessionId,
@@ -72,7 +68,7 @@ export default function StoryMoment({
     clearTimeout(timer.current);
     timer.current = setTimeout(() => {
       timeouts.current += 1;
-      if (priorTimeouts + timeouts.current >= MAX_TIMEOUTS) {
+      if (timeouts.current >= MAX_TIMEOUTS) {
         // Just looking together is a complete visit — wrap with warmth.
         finish("That's alright. Just looking together is lovely.");
         return;

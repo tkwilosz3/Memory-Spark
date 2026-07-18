@@ -8,7 +8,7 @@ import type { BankGameProps } from "./ThisOrThat";
 
 /** Static display crossword: pre-filled grid words plus one empty answer slot
  *  filled by tapping the right word chip. No interactive grid navigation. */
-export default function CrosswordLite({ priorTimeouts, contentId, onDone }: BankGameProps) {
+export default function CrosswordLite({ contentId, onDone }: BankGameProps) {
   const cw = CROSSWORDS.find((c) => c.id === contentId);
   const chips = cw ? [...cw.choices].sort((a, b) => a.localeCompare(b)) : [];
   const [attempt, setAttempt] = useState(0);
@@ -39,7 +39,7 @@ export default function CrosswordLite({ priorTimeouts, contentId, onDone }: Bank
     clearTimeout(timer.current);
     timer.current = setTimeout(() => {
       timeouts.current += 1;
-      if (priorTimeouts + timeouts.current >= MAX_TIMEOUTS) {
+      if (timeouts.current >= MAX_TIMEOUTS) {
         finish(false);
         return;
       }

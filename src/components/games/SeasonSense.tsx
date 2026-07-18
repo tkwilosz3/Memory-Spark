@@ -12,7 +12,7 @@ const MONTH_NAMES = [
 ];
 
 /** Every tap is a valid opinion; the current season gets an extra celebration. */
-export default function SeasonSense({ gameIndex, priorTimeouts, onDone }: BankGameProps) {
+export default function SeasonSense({ gameIndex, onDone }: BankGameProps) {
   const current = useRef(seasonForMonth(new Date().getMonth()));
   const [taps, setTaps] = useState(0);
   const [won, setWon] = useState(false);
@@ -35,7 +35,7 @@ export default function SeasonSense({ gameIndex, priorTimeouts, onDone }: BankGa
     clearTimeout(timer.current);
     timer.current = setTimeout(() => {
       timeouts.current += 1;
-      if (priorTimeouts + timeouts.current >= MAX_TIMEOUTS) {
+      if (timeouts.current >= MAX_TIMEOUTS) {
         finish(firstTapCorrect.current);
         return;
       }

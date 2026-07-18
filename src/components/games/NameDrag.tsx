@@ -5,7 +5,7 @@ import { speak } from "@/lib/speech";
 import { praiseFor, redirectFor, FATIGUE_TIMEOUT_MS, MAX_TIMEOUTS } from "@/lib/session";
 import type { GameProps } from "./PhotoQuiz";
 
-export default function NameDrag({ gameIndex, priorTimeouts, target, choices, resolveUrl, onDone }: GameProps) {
+export default function NameDrag({ gameIndex, target, choices, resolveUrl, onDone }: GameProps) {
   const [urls, setUrls] = useState<Record<string, string>>({});
   const [locked, setLocked] = useState<Record<string, boolean>>({}); // photoId -> matched
   const [selectedName, setSelectedName] = useState<string | null>(null);
@@ -37,10 +37,8 @@ export default function NameDrag({ gameIndex, priorTimeouts, target, choices, re
     clearTimeout(timer.current);
     timer.current = setTimeout(() => {
       timeouts.current += 1;
-      if (priorTimeouts + timeouts.current >= MAX_TIMEOUTS) {
+      if (timeouts.current >= MAX_TIMEOUTS) {
         // Gently wind down: place the remaining names and end with praise.
-        // Counts the whole session's timeouts so the 2-timeout fatigue exit
-        // holds even when the idling spans two games.
         autoComplete();
         return;
       }
@@ -141,7 +139,7 @@ export default function NameDrag({ gameIndex, priorTimeouts, target, choices, re
           >
             {urls[c.id] ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={urls[c.id]} alt="A family photo" className="w-44 h-48 object-cover" />
+              <img src={urls[c.id]} alt="A family photo" className="w-44 h-48 object-contain bg-amber-50" />
             ) : (
               <div className="w-44 h-48 bg-amber-100" aria-hidden="true" />
             )}

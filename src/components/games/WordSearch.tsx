@@ -29,7 +29,7 @@ function buildGrid(word: string): { grid: string[][]; row: number; startCol: num
   return { grid, row, startCol };
 }
 
-export default function WordSearch({ gameIndex, priorTimeouts, contentId, onDone }: BankGameProps) {
+export default function WordSearch({ gameIndex, contentId, onDone }: BankGameProps) {
   const word = SEARCH_WORDS.includes(contentId) ? contentId : null;
   const [attempt, setAttempt] = useState(0);
   const [won, setWon] = useState(false);
@@ -54,7 +54,7 @@ export default function WordSearch({ gameIndex, priorTimeouts, contentId, onDone
     clearTimeout(timer.current);
     timer.current = setTimeout(() => {
       timeouts.current += 1;
-      if (priorTimeouts + timeouts.current >= MAX_TIMEOUTS) {
+      if (timeouts.current >= MAX_TIMEOUTS) {
         // Gently wind down: reveal the word and end with praise.
         finish(false);
         return;

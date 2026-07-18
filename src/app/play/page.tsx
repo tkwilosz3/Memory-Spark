@@ -1,12 +1,20 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { GamePack, GameResult, GameSpec, MediaItem, SessionResult } from "@/lib/types";
 import { loadState, recordSession } from "@/lib/store/local";
 import { getBlobUrl } from "@/lib/store/media";
 import { generatePack } from "@/lib/packgen";
 import { SAMPLE_FAMILY } from "@/lib/sample-family";
 import { initialAdaptive, nextAdaptive, AdaptiveState } from "@/lib/adaptive";
-import { starsForSession, treeDeltaForSession, MAX_TIMEOUTS } from "@/lib/session";
+import {
+  starsForSession,
+  treeDeltaForSession,
+  shouldWindDown,
+  wasIdle,
+  greetingFor,
+  CHECKIN_PROMPT,
+} from "@/lib/session";
+import { seededShuffle, shuffleSeed } from "@/lib/choices";
 import { buildSession } from "@/lib/rotator";
 import { storyPromptFor } from "@/lib/prompts";
 import { micAvailable } from "@/lib/recorder";
@@ -24,7 +32,7 @@ import CrosswordLite from "@/components/games/CrosswordLite";
 import WordSearch from "@/components/games/WordSearch";
 import StoryMoment from "@/components/games/StoryMoment";
 
-type Phase = "home" | "warmup" | "game" | "cooldown" | "winddown";
+type Phase = "home" | "warmup" | "game" | "checkin" | "cooldown" | "winddown";
 
 export default function Play() {
   const [phase, setPhase] = useState<Phase>("home");
@@ -37,6 +45,9 @@ export default function Play() {
   const [results, setResults] = useState<GameResult[]>([]);
   const [adaptive, setAdaptive] = useState<AdaptiveState>(initialAdaptive());
   const [startedAt, setStartedAt] = useState("");
+  // Once a session has been recorded, late game-timer callbacks must be inert
+  // (e.g. a game's 2.5s finish timer firing after the "All done" exit).
+  const endedRef = useRef(false);
 
   useEffect(() => {
     const s = loadState();
@@ -62,25 +73,35 @@ export default function Play() {
     setGameIndex(0);
     setAdaptive(initialAdaptive());
     setStartedAt(new Date().toISOString());
+    endedRef.current = false;
     setPhase("warmup");
-    speak("Hello! Let's look at some wonderful memories together.");
+    const last = s.sessions[s.sessions.length - 1];
+    const daysSince = last
+      ? Math.floor((Date.now() - new Date(last.startedAt).getTime()) / 86400e3)
+      : null;
+    speak(greetingFor(daysSince));
     setTimeout(() => setPhase("game"), 4000);
   }
 
   function onGameDone(r: GameResult) {
+    if (endedRef.current) return;
     const next = [...results, r];
     setResults(next);
     setAdaptive(nextAdaptive(adaptive, r.correctFirstTry));
-    const totalTimeouts = next.reduce((t, g) => t + g.timeouts, 0);
-    if (totalTimeouts >= MAX_TIMEOUTS) return endSession(next, true);
-    if (gameIndex + 1 < plan.length) {
-      setGameIndex(gameIndex + 1);
-    } else {
-      endSession(next, false);
+    if (shouldWindDown(next)) return endSession(next, true);
+    if (gameIndex + 1 >= plan.length) return endSession(next, false);
+    if (wasIdle(r)) {
+      // One quiet game: check in rather than assume — she stays in control.
+      setPhase("checkin");
+      speak(CHECKIN_PROMPT);
+      return;
     }
+    setGameIndex(gameIndex + 1);
   }
 
   function endSession(games: GameResult[], early: boolean) {
+    if (endedRef.current) return;
+    endedRef.current = true;
     const session: SessionResult = {
       sessionId,
       startedAt,
@@ -116,6 +137,28 @@ export default function Play() {
     );
   }
 
+  if (phase === "checkin") {
+    return (
+      <main className="min-h-screen bg-amber-50 flex flex-col items-center justify-center gap-10 p-10 text-center">
+        <p className="text-5xl font-bold text-stone-900 leading-snug">Shall we look at another one?</p>
+        <div className="flex flex-col sm:flex-row gap-6">
+          <BigButton
+            label="Yes, another"
+            onPress={() => {
+              setGameIndex(gameIndex + 1);
+              setPhase("game");
+            }}
+          />
+          <BigButton
+            label="All done"
+            onPress={() => endSession(results, false)}
+            className="bg-stone-500 hover:bg-stone-600"
+          />
+        </div>
+      </main>
+    );
+  }
+
   if (phase === "cooldown" || phase === "winddown") {
     return (
       <main className="min-h-screen bg-amber-50 flex flex-col items-center justify-center gap-8 p-10 text-center">
@@ -130,15 +173,18 @@ export default function Play() {
 
   const spec = plan[gameIndex];
   const items = spec.mediaIds.map(byId);
-  // Timeouts accrued in earlier games this session, so a game can wind the
-  // session down the moment the running total reaches the fatigue budget.
-  const priorTimeouts = results.reduce((t, g) => t + g.timeouts, 0);
-  const common = { gameIndex, priorTimeouts, resolveUrl: getBlobUrl, onDone: onGameDone };
-  const bankCommon = { gameIndex, priorTimeouts, onDone: onGameDone };
-  // Adaptive difficulty: cap the number of choices shown. The target is
-  // always index 0 in pack order, so slicing never drops it.
-  const quizChoices = items.slice(0, Math.max(2, adaptive.optionCount));
-  const songChoices = items.slice(1).slice(0, Math.max(2, adaptive.optionCount));
+  const common = { gameIndex, resolveUrl: getBlobUrl, onDone: onGameDone };
+  const bankCommon = { gameIndex, onDone: onGameDone };
+  // Adaptive difficulty caps the number of choices (target is index 0 in pack
+  // order, so slicing never drops it) — then a deterministic seeded shuffle
+  // varies the correct answer's position. Correctness is by id, never index.
+  const seed = shuffleSeed(sessionCount, gameIndex);
+  const quizChoices = seededShuffle(items.slice(0, Math.max(2, adaptive.optionCount)), seed);
+  const songChoices = seededShuffle(
+    items.slice(1).slice(0, Math.max(2, adaptive.optionCount)),
+    seed
+  );
+  const dragChoices = seededShuffle(items, seed);
 
   return (
     <main className="min-h-screen bg-amber-50 flex items-center justify-center">
@@ -146,7 +192,7 @@ export default function Play() {
         <PhotoQuiz key={gameIndex} {...common} target={items[0]} choices={quizChoices} />
       )}
       {spec.gameType === "name-drag" && (
-        <NameDrag key={gameIndex} {...common} target={items[0]} choices={items} />
+        <NameDrag key={gameIndex} {...common} target={items[0]} choices={dragChoices} />
       )}
       {spec.gameType === "picture-puzzle" && (
         <PicturePuzzle key={gameIndex} {...common} target={items[0]} />
@@ -181,6 +227,13 @@ export default function Play() {
           sessionId={sessionId}
         />
       )}
+      {/* A way out, always: ending early is a complete, celebrated visit. */}
+      <button
+        onClick={() => endSession(results, false)}
+        className="fixed bottom-5 right-5 rounded-2xl bg-white/95 border-2 border-stone-300 text-stone-700 text-2xl font-semibold px-6 py-4 min-h-[64px] shadow-md transition-colors hover:bg-stone-100 active:scale-[0.98]"
+      >
+        All done
+      </button>
     </main>
   );
 }

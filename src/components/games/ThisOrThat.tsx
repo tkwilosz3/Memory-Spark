@@ -8,15 +8,12 @@ import { addPreference } from "@/lib/store/local";
 
 export interface BankGameProps {
   gameIndex: number;
-  /** Timeouts already accrued earlier in this session; the game winds down as
-   *  soon as priorTimeouts + its own timeouts reaches the session budget. */
-  priorTimeouts: number;
   contentId: string;
   onDone: (r: GameResult) => void;
 }
 
 /** A no-wrong-answers preference game: any tap is a lovely choice. */
-export default function ThisOrThat({ priorTimeouts, contentId, onDone }: BankGameProps) {
+export default function ThisOrThat({ contentId, onDone }: BankGameProps) {
   const pair = TOT_PAIRS.find((p) => p.id === contentId);
   const [won, setWon] = useState(false);
   const start = useRef(Date.now());
@@ -40,7 +37,7 @@ export default function ThisOrThat({ priorTimeouts, contentId, onDone }: BankGam
     clearTimeout(timer.current);
     timer.current = setTimeout(() => {
       timeouts.current += 1;
-      if (priorTimeouts + timeouts.current >= MAX_TIMEOUTS) {
+      if (timeouts.current >= MAX_TIMEOUTS) {
         finish(true);
         return;
       }

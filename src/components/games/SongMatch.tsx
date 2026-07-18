@@ -4,9 +4,10 @@ import { MediaItem, GameResult } from "@/lib/types";
 import { speak } from "@/lib/speech";
 import { praiseFor, redirectFor, FATIGUE_TIMEOUT_MS, MAX_TIMEOUTS } from "@/lib/session";
 import type { GameProps } from "./PhotoQuiz";
+import { correctChoiceId } from "@/lib/choices";
 
-/** `target` is the audio item; `choices` are photos and choices[0] is the match (pack order). */
-export default function SongMatch({ gameIndex, priorTimeouts, target, choices, resolveUrl, onDone }: GameProps) {
+/** `target` is the audio item; the correct photo is found by person identity, shuffle-safe. */
+export default function SongMatch({ gameIndex, target, choices, resolveUrl, onDone }: GameProps) {
   const [urls, setUrls] = useState<Record<string, string>>({});
   const [attempt, setAttempt] = useState(0);
   const [won, setWon] = useState(false);
@@ -17,7 +18,8 @@ export default function SongMatch({ gameIndex, priorTimeouts, target, choices, r
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const wonRef = useRef(false);
 
-  const correct = choices[0];
+  const correctId = correctChoiceId(target, choices);
+  const correct = choices.find((c) => c.id === correctId) ?? choices[0];
 
   useEffect(() => {
     Promise.all(choices.map(async (c) => [c.id, await resolveUrl(c.blobRef)] as const)).then(
@@ -41,10 +43,8 @@ export default function SongMatch({ gameIndex, priorTimeouts, target, choices, r
     clearTimeout(timer.current);
     timer.current = setTimeout(() => {
       timeouts.current += 1;
-      if (priorTimeouts + timeouts.current >= MAX_TIMEOUTS) {
+      if (timeouts.current >= MAX_TIMEOUTS) {
         // Gently wind down: end with praise instead of re-prompting forever.
-        // Counts the whole session's timeouts so the 2-timeout fatigue exit
-        // holds even when the idling spans two games.
         finish(false);
         return;
       }
@@ -113,7 +113,7 @@ export default function SongMatch({ gameIndex, priorTimeouts, target, choices, r
           >
             {urls[c.id] ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={urls[c.id]} alt={c.personName} className="w-full h-48 object-cover" />
+              <img src={urls[c.id]} alt={c.personName} className="w-full h-48 object-contain bg-amber-50" />
             ) : (
               <div className="w-full h-48 bg-amber-100" aria-hidden="true" />
             )}

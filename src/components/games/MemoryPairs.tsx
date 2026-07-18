@@ -6,9 +6,6 @@ import { praiseFor, redirectFor, FATIGUE_TIMEOUT_MS, MAX_TIMEOUTS } from "@/lib/
 
 export interface MemoryPairsProps {
   gameIndex: number;
-  /** Timeouts already accrued earlier in this session; the game winds down as
-   *  soon as priorTimeouts + its own timeouts reaches the session budget. */
-  priorTimeouts: number;
   /** 2 people → 4 cards, 3 people → 6 cards. */
   media: MediaItem[];
   resolveUrl: (ref: string) => Promise<string>;
@@ -21,7 +18,7 @@ const PERM_4 = [2, 0, 3, 1];
 const PERM_6 = [4, 1, 5, 2, 0, 3];
 const MAX_FLIPS = 8;
 
-export default function MemoryPairs({ gameIndex, priorTimeouts, media: rawMedia, resolveUrl, onDone }: MemoryPairsProps) {
+export default function MemoryPairs({ gameIndex, media: rawMedia, resolveUrl, onDone }: MemoryPairsProps) {
   // Clamp to the supported 2-or-3 pairs (4/6 cards). More than 3 would render a
   // 4-card board while the win check still expects every id matched — an
   // unwinnable game. The layout/win logic all keys off this clamped list.
@@ -64,7 +61,7 @@ export default function MemoryPairs({ gameIndex, priorTimeouts, media: rawMedia,
     clearTimeout(timer.current);
     timer.current = setTimeout(() => {
       timeouts.current += 1;
-      if (priorTimeouts + timeouts.current >= MAX_TIMEOUTS) {
+      if (timeouts.current >= MAX_TIMEOUTS) {
         // Gently wind down: settle every card face-up matched and end with praise.
         settleAll();
         finish(false);
@@ -176,7 +173,7 @@ export default function MemoryPairs({ gameIndex, priorTimeouts, media: rawMedia,
               >
                 {urls[card.id] ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={urls[card.id]} alt={card.personName} className="w-full h-full object-cover" />
+                  <img src={urls[card.id]} alt={card.personName} className="w-full h-full object-contain bg-amber-50" />
                 ) : (
                   <div className="w-full h-full bg-amber-100" aria-hidden="true" />
                 )}
