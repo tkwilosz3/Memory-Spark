@@ -55,7 +55,7 @@ export default function Play() {
     const s = loadState();
     const count = s.sessions.length;
     const storyEnabled = s.settings.storyMomentsConsented && micAvailable();
-    setPlan(buildSession(pack, media, count, { storyEnabled, monthIndex: new Date().getMonth() }));
+    setPlan(buildSession(pack, media, count, { storyEnabled }));
     setSessionCount(count);
     setSessionId(`s-${Date.now()}`);
     setResults([]);

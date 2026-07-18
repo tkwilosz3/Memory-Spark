@@ -4,7 +4,6 @@ import { storyPromptFor } from "./prompts";
 
 export interface RotatorOptions {
   storyEnabled: boolean;
-  monthIndex: number;
 }
 
 function bankGamesFor(sessionCount: number): GameSpec[] {

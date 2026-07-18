@@ -5,7 +5,7 @@ import { SAMPLE_FAMILY } from "./sample-family";
 import { GamePack, MediaItem } from "./types";
 
 const pack = generatePack(SAMPLE_FAMILY, "p1", "2026-07-09T00:00:00Z");
-const opts = { storyEnabled: true, monthIndex: 6 };
+const opts = { storyEnabled: true };
 
 describe("session rotator", () => {
   it("consecutive sessions have different lineups (n=0..5)", () => {
@@ -32,7 +32,7 @@ describe("session rotator", () => {
   });
   it("no story-moment when disabled", () => {
     for (let n = 0; n < 8; n++) {
-      const plan = buildSession(pack, SAMPLE_FAMILY, n, { storyEnabled: false, monthIndex: 6 });
+      const plan = buildSession(pack, SAMPLE_FAMILY, n, { storyEnabled: false });
       expect(plan.some((g) => g.gameType === "story-moment")).toBe(false);
     }
   });

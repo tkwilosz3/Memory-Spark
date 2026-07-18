@@ -10,12 +10,29 @@ describe("generatePack", () => {
     expect(a).toEqual(b);
   });
 
-  it("builds 2-4 games from photos, no song-match without audio", () => {
+  it("builds 2-5 games from photos, no song-match without audio", () => {
     const pack = generatePack(SAMPLE_FAMILY, "p1", "2026-07-07T00:00:00Z");
     expect(pack.games.length).toBeGreaterThanOrEqual(2);
-    expect(pack.games.length).toBeLessThanOrEqual(4);
+    expect(pack.games.length).toBeLessThanOrEqual(5);
     expect(pack.games.some((g) => g.gameType === "song-match")).toBe(false);
     for (const g of pack.games) expect(g.mediaIds.length).toBeGreaterThan(0);
+  });
+
+  it("includes memory-pairs whenever two photos exist, with two photo ids", () => {
+    const pack = generatePack(SAMPLE_FAMILY, "p1", "2026-07-07T00:00:00Z");
+    const pairs = pack.games.find((g) => g.gameType === "memory-pairs");
+    expect(pairs).toBeDefined();
+    expect(pairs!.mediaIds).toHaveLength(2);
+  });
+
+  it("keeps song-match in the pack even when all game types qualify", () => {
+    const audio: MediaItem = {
+      id: "a1", kind: "audio", blobRef: "a1", isSample: false,
+      personName: "Rose", relation: "Wife", era: "1960s", uploadedAt: "2026-07-07T00:00:00Z",
+    };
+    const pack = generatePack([...SAMPLE_FAMILY, audio], "p5", "2026-07-07T00:00:00Z");
+    expect(pack.games.some((g) => g.gameType === "song-match")).toBe(true);
+    expect(pack.games.some((g) => g.gameType === "memory-pairs")).toBe(true);
   });
 
   it("includes song-match when audio media exists", () => {
