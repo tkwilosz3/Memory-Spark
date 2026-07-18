@@ -79,6 +79,13 @@ describe("tts clip coverage", () => {
     }
   });
 
+  it("has clips for the V3 check-in and greeting lines", () => {
+    expectClip("Welcome back! It's so good to see you. Let's look at some wonderful memories together.");
+    expectClip("Shall we look at another one?");
+    expectClip("Yes, another");
+    expectClip("All done");
+  });
+
   it("has a clip for every name-free fallback target (custom names/eras)", () => {
     for (const target of NAME_FREE_FALLBACK_TARGETS) expectClip(target);
   });
