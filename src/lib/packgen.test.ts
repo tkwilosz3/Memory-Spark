@@ -18,11 +18,12 @@ describe("generatePack", () => {
     for (const g of pack.games) expect(g.mediaIds.length).toBeGreaterThan(0);
   });
 
-  it("includes memory-pairs whenever two photos exist, with two photo ids", () => {
+  it("includes memory-pairs whenever two photos exist, with 2-3 photo ids", () => {
     const pack = generatePack(SAMPLE_FAMILY, "p1", "2026-07-07T00:00:00Z");
     const pairs = pack.games.find((g) => g.gameType === "memory-pairs");
     expect(pairs).toBeDefined();
-    expect(pairs!.mediaIds).toHaveLength(2);
+    expect(pairs!.mediaIds.length).toBeGreaterThanOrEqual(2);
+    expect(pairs!.mediaIds.length).toBeLessThanOrEqual(3);
   });
 
   it("keeps song-match in the pack even when all game types qualify", () => {

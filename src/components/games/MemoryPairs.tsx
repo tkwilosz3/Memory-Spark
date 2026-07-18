@@ -57,7 +57,10 @@ export default function MemoryPairs({ gameIndex, media: rawMedia, resolveUrl, on
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  function armTimer() {
+  function armTimer(resetCount = true) {
+    // Interaction resets the silence count: only CONSECUTIVE unanswered
+    // re-prompts mark idleness, so a slow-but-engaged player is never idle.
+    if (resetCount) timeouts.current = 0;
     clearTimeout(timer.current);
     timer.current = setTimeout(() => {
       timeouts.current += 1;
@@ -68,7 +71,7 @@ export default function MemoryPairs({ gameIndex, media: rawMedia, resolveUrl, on
         return;
       }
       speak("Take your time. Tap a card to turn it over.");
-      armTimer();
+      armTimer(false);
     }, FATIGUE_TIMEOUT_MS);
   }
 

@@ -27,18 +27,27 @@ export default function PicturePuzzle({ gameIndex, target, resolveUrl, onDone }:
   const wonRef = useRef(false);
 
   useEffect(() => {
+    let live = true;
     // Letterbox onto a square first: portrait photos keep their faces.
-    resolveUrl(target.blobRef).then(normalizeSquare).then(setUrl);
+    resolveUrl(target.blobRef)
+      .then(normalizeSquare)
+      .then((u) => {
+        if (live) setUrl(u);
+      });
     speak(`Let's put ${target.personName}'s picture together. Tap two pieces to swap them.`);
     armTimer();
     return () => {
+      live = false;
       clearTimeout(timer.current);
       settleTimers.current.forEach(clearTimeout);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  function armTimer() {
+  function armTimer(resetCount = true) {
+    // Interaction resets the silence count: only CONSECUTIVE unanswered
+    // re-prompts mark idleness, so a slow-but-engaged player is never idle.
+    if (resetCount) timeouts.current = 0;
     clearTimeout(timer.current);
     timer.current = setTimeout(() => {
       timeouts.current += 1;
@@ -49,7 +58,7 @@ export default function PicturePuzzle({ gameIndex, target, resolveUrl, onDone }:
         return;
       }
       speak("Take your time. Tap two pieces to swap them.");
-      armTimer();
+      armTimer(false);
     }, FATIGUE_TIMEOUT_MS);
   }
 

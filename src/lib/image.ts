@@ -30,6 +30,11 @@ export async function normalizeSquare(url: string, size = 800): Promise<string> 
   try {
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {
       const i = new Image();
+      // Future workstreams may serve relay media from another origin; avoid
+      // canvas tainting. Local blob:/data: URLs must not set crossOrigin.
+      if (!url.startsWith("data:") && !url.startsWith("blob:")) {
+        i.crossOrigin = "anonymous";
+      }
       i.onload = () => resolve(i);
       i.onerror = reject;
       i.src = url;

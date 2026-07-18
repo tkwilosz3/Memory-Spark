@@ -57,7 +57,20 @@ export default function Play() {
     setPack(latest ?? generatePack(all, "sample-pack", new Date().toISOString()));
   }, []);
 
-  const byId = (id: string) => media.find((m) => m.id === id)!;
+  // Media referenced by a pack can vanish (deleted after pack creation).
+  // Games render only from items that still resolve; a media game whose
+  // items are all gone is skipped quietly (effect below), never crashed on.
+  const spec = phase === "game" ? plan[gameIndex] : undefined;
+  const items = (spec?.mediaIds ?? [])
+    .map((id) => media.find((m) => m.id === id))
+    .filter((m): m is MediaItem => m !== undefined);
+  const gameUnplayable = !!spec && spec.mediaIds.length > 0 && items.length === 0;
+  useEffect(() => {
+    if (phase !== "game" || !gameUnplayable || endedRef.current) return;
+    if (gameIndex + 1 < plan.length) setGameIndex(gameIndex + 1);
+    else endSession(results, false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, gameIndex, gameUnplayable]);
 
   function startSession() {
     if (!pack) return;
@@ -80,7 +93,10 @@ export default function Play() {
       ? Math.floor((Date.now() - new Date(last.startedAt).getTime()) / 86400e3)
       : null;
     speak(greetingFor(daysSince));
-    setTimeout(() => setPhase("game"), 4000);
+    setTimeout(() => {
+      // Inert if she tapped "All done" during the warm-up.
+      if (!endedRef.current) setPhase("game");
+    }, 4000);
   }
 
   function onGameDone(r: GameResult) {
@@ -102,6 +118,12 @@ export default function Play() {
   function endSession(games: GameResult[], early: boolean) {
     if (endedRef.current) return;
     endedRef.current = true;
+    if (games.length === 0) {
+      // Nothing was played (e.g. "All done" during warm-up): return home
+      // quietly — no empty session on the dashboard, no ceremony for nothing.
+      setPhase("home");
+      return;
+    }
     const session: SessionResult = {
       sessionId,
       startedAt,
@@ -133,6 +155,13 @@ export default function Play() {
         <p className="text-5xl font-bold text-stone-900 text-center p-10 leading-snug">
           Let&apos;s look at some wonderful memories together 🌼
         </p>
+        {/* A way out, always — even before the first game. */}
+        <button
+          onClick={() => endSession(results, false)}
+          className="fixed bottom-5 right-5 rounded-2xl bg-white/95 border-2 border-stone-300 text-stone-700 text-2xl font-semibold px-6 py-4 min-h-[64px] shadow-md transition-colors hover:bg-stone-100 active:scale-[0.98]"
+        >
+          All done
+        </button>
       </main>
     );
   }
@@ -171,8 +200,10 @@ export default function Play() {
     );
   }
 
-  const spec = plan[gameIndex];
-  const items = spec.mediaIds.map(byId);
+  if (!spec || gameUnplayable) {
+    // Skip effect above is advancing; show the calm backdrop for the beat.
+    return <main className="min-h-screen bg-amber-50" />;
+  }
   const common = { gameIndex, resolveUrl: getBlobUrl, onDone: onGameDone };
   const bankCommon = { gameIndex, onDone: onGameDone };
   // Adaptive difficulty caps the number of choices (target is index 0 in pack
@@ -216,7 +247,12 @@ export default function Play() {
         <WordSearch key={gameIndex} {...bankCommon} contentId={spec.contentId!} />
       )}
       {spec.gameType === "memory-pairs" && (
-        <MemoryPairs key={gameIndex} {...common} media={items} />
+        // 4 cards until adaptive difficulty is high, then the 6-card layout.
+        <MemoryPairs
+          key={gameIndex}
+          {...common}
+          media={items.slice(0, adaptive.optionCount >= 4 ? 3 : 2)}
+        />
       )}
       {spec.gameType === "story-moment" && (
         <StoryMoment
