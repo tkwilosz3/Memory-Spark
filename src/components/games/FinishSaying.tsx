@@ -12,7 +12,7 @@ function completedSaying(prompt: string, answer: string): string {
   return /[.!?]$/.test(full) ? full : `${full}.`;
 }
 
-export default function FinishSaying({ priorTimeouts, contentId, onDone }: BankGameProps) {
+export default function FinishSaying({ contentId, onDone }: BankGameProps) {
   const saying = SAYINGS.find((s) => s.id === contentId);
   const chips = saying ? [saying.answer, ...saying.distractors].sort((a, b) => a.localeCompare(b)) : [];
   const [attempt, setAttempt] = useState(0);
@@ -34,16 +34,19 @@ export default function FinishSaying({ priorTimeouts, contentId, onDone }: BankG
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  function armTimer() {
+  function armTimer(resetCount = true) {
+    // Interaction resets the silence count: only CONSECUTIVE unanswered
+    // re-prompts mark idleness, so a slow-but-engaged player is never idle.
+    if (resetCount) timeouts.current = 0;
     clearTimeout(timer.current);
     timer.current = setTimeout(() => {
       timeouts.current += 1;
-      if (priorTimeouts + timeouts.current >= MAX_TIMEOUTS) {
+      if (timeouts.current >= MAX_TIMEOUTS) {
         finish(false);
         return;
       }
       speak("Take your time. Which word fits?");
-      armTimer();
+      armTimer(false);
     }, FATIGUE_TIMEOUT_MS);
   }
 

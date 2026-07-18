@@ -5,7 +5,7 @@ import { speak } from "@/lib/speech";
 import { praiseFor, redirectFor, FATIGUE_TIMEOUT_MS, MAX_TIMEOUTS } from "@/lib/session";
 import type { GameProps } from "./PhotoQuiz";
 
-export default function NameDrag({ gameIndex, priorTimeouts, target, choices, resolveUrl, onDone }: GameProps) {
+export default function NameDrag({ gameIndex, target, choices, resolveUrl, onDone }: GameProps) {
   const [urls, setUrls] = useState<Record<string, string>>({});
   const [locked, setLocked] = useState<Record<string, boolean>>({}); // photoId -> matched
   const [selectedName, setSelectedName] = useState<string | null>(null);
@@ -18,6 +18,7 @@ export default function NameDrag({ gameIndex, priorTimeouts, target, choices, re
   const start = useRef(Date.now());
   const timeouts = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const settleTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const wonRef = useRef(false);
 
   // Deterministic chip order that differs from the photo order.
@@ -29,23 +30,27 @@ export default function NameDrag({ gameIndex, priorTimeouts, target, choices, re
     );
     speak("Let's match each name to the right photo. Drag a name, or tap a name and then a photo.");
     armTimer();
-    return () => clearTimeout(timer.current);
+    return () => {
+      clearTimeout(timer.current);
+      settleTimers.current.forEach(clearTimeout);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  function armTimer() {
+  function armTimer(resetCount = true) {
+    // Interaction resets the silence count: only CONSECUTIVE unanswered
+    // re-prompts mark idleness, so a slow-but-engaged player is never idle.
+    if (resetCount) timeouts.current = 0;
     clearTimeout(timer.current);
     timer.current = setTimeout(() => {
       timeouts.current += 1;
-      if (priorTimeouts + timeouts.current >= MAX_TIMEOUTS) {
+      if (timeouts.current >= MAX_TIMEOUTS) {
         // Gently wind down: place the remaining names and end with praise.
-        // Counts the whole session's timeouts so the 2-timeout fatigue exit
-        // holds even when the idling spans two games.
         autoComplete();
         return;
       }
       speak("Take your time. Which name goes with which photo?");
-      armTimer();
+      armTimer(false);
     }, FATIGUE_TIMEOUT_MS);
   }
 
@@ -101,11 +106,11 @@ export default function NameDrag({ gameIndex, priorTimeouts, target, choices, re
       speak(redirectFor(missCount.current));
       missCount.current += 1;
       setBouncingName(name);
-      setTimeout(() => setBouncingName(null), 700);
+      settleTimers.current.push(setTimeout(() => setBouncingName(null), 700));
       if (misses >= 2) setHighlightName(photo.personName);
       if (missCount.current >= 4) {
         // Always-win: after a few tries, gently settle the names into place.
-        setTimeout(autoComplete, 900);
+        settleTimers.current.push(setTimeout(autoComplete, 900));
       }
     }
   }
@@ -141,7 +146,7 @@ export default function NameDrag({ gameIndex, priorTimeouts, target, choices, re
           >
             {urls[c.id] ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={urls[c.id]} alt="A family photo" className="w-44 h-48 object-cover" />
+              <img src={urls[c.id]} alt="A family photo" className="w-44 h-48 object-contain bg-amber-50" />
             ) : (
               <div className="w-44 h-48 bg-amber-100" aria-hidden="true" />
             )}

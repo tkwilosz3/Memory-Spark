@@ -1,4 +1,4 @@
-export type MediaKind = "photo" | "audio";
+export type MediaKind = "photo" | "audio" | "video";
 
 export interface MediaItem {
   id: string;
@@ -45,6 +45,8 @@ export interface GameResult {
   targetPerson: string;
   correctFirstTry: boolean;
   durationMs: number;
+  /** CONSECUTIVE unanswered re-prompts when the game ended; any interaction
+   *  resets the count, so MAX_TIMEOUTS here means truly no engagement. */
   timeouts: number;
 }
 

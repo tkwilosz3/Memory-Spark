@@ -8,7 +8,7 @@ import type { BankGameProps } from "./ThisOrThat";
 
 /** Static display crossword: pre-filled grid words plus one empty answer slot
  *  filled by tapping the right word chip. No interactive grid navigation. */
-export default function CrosswordLite({ priorTimeouts, contentId, onDone }: BankGameProps) {
+export default function CrosswordLite({ contentId, onDone }: BankGameProps) {
   const cw = CROSSWORDS.find((c) => c.id === contentId);
   const chips = cw ? [...cw.choices].sort((a, b) => a.localeCompare(b)) : [];
   const [attempt, setAttempt] = useState(0);
@@ -35,16 +35,19 @@ export default function CrosswordLite({ priorTimeouts, contentId, onDone }: Bank
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  function armTimer() {
+  function armTimer(resetCount = true) {
+    // Interaction resets the silence count: only CONSECUTIVE unanswered
+    // re-prompts mark idleness, so a slow-but-engaged player is never idle.
+    if (resetCount) timeouts.current = 0;
     clearTimeout(timer.current);
     timer.current = setTimeout(() => {
       timeouts.current += 1;
-      if (priorTimeouts + timeouts.current >= MAX_TIMEOUTS) {
+      if (timeouts.current >= MAX_TIMEOUTS) {
         finish(false);
         return;
       }
       speak("Take your time. Which word fits?");
-      armTimer();
+      armTimer(false);
     }, FATIGUE_TIMEOUT_MS);
   }
 

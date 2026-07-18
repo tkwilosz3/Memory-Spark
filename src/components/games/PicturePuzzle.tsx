@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { GameResult } from "@/lib/types";
 import { speak } from "@/lib/speech";
 import { praiseFor, redirectFor, FATIGUE_TIMEOUT_MS, MAX_TIMEOUTS } from "@/lib/session";
+import { normalizeSquare } from "@/lib/image";
 import type { GameProps } from "./PhotoQuiz";
 
 type PuzzleProps = Omit<GameProps, "choices">;
@@ -13,7 +14,7 @@ const SOLVED: number[] = [0, 1, 2, 3];
 // background-position for each quadrant of a 200%-sized image
 const QUADRANT_POS = ["0% 0%", "100% 0%", "0% 100%", "100% 100%"];
 
-export default function PicturePuzzle({ gameIndex, priorTimeouts, target, resolveUrl, onDone }: PuzzleProps) {
+export default function PicturePuzzle({ gameIndex, target, resolveUrl, onDone }: PuzzleProps) {
   const [url, setUrl] = useState("");
   const [tiles, setTiles] = useState<number[]>(SHUFFLED);
   const [selected, setSelected] = useState<number | null>(null);
@@ -22,30 +23,42 @@ export default function PicturePuzzle({ gameIndex, priorTimeouts, target, resolv
   const start = useRef(Date.now());
   const timeouts = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const settleTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const wonRef = useRef(false);
 
   useEffect(() => {
-    resolveUrl(target.blobRef).then(setUrl);
+    let live = true;
+    // Letterbox onto a square first: portrait photos keep their faces.
+    resolveUrl(target.blobRef)
+      .then(normalizeSquare)
+      .then((u) => {
+        if (live) setUrl(u);
+      });
     speak(`Let's put ${target.personName}'s picture together. Tap two pieces to swap them.`);
     armTimer();
-    return () => clearTimeout(timer.current);
+    return () => {
+      live = false;
+      clearTimeout(timer.current);
+      settleTimers.current.forEach(clearTimeout);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  function armTimer() {
+  function armTimer(resetCount = true) {
+    // Interaction resets the silence count: only CONSECUTIVE unanswered
+    // re-prompts mark idleness, so a slow-but-engaged player is never idle.
+    if (resetCount) timeouts.current = 0;
     clearTimeout(timer.current);
     timer.current = setTimeout(() => {
       timeouts.current += 1;
-      if (priorTimeouts + timeouts.current >= MAX_TIMEOUTS) {
+      if (timeouts.current >= MAX_TIMEOUTS) {
         // Gently wind down: settle the picture and end with praise.
-        // Counts the whole session's timeouts so the 2-timeout fatigue exit
-        // holds even when the idling spans two games.
         setTiles(SOLVED);
         finish(false);
         return;
       }
       speak("Take your time. Tap two pieces to swap them.");
-      armTimer();
+      armTimer(false);
     }, FATIGUE_TIMEOUT_MS);
   }
 
@@ -91,10 +104,12 @@ export default function PicturePuzzle({ gameIndex, priorTimeouts, target, resolv
     } else if (swaps.current >= 6) {
       // Always-win: gently settle the picture into place.
       speak(redirectFor(0));
-      setTimeout(() => {
-        setTiles(SOLVED);
-        finish(false);
-      }, 900);
+      settleTimers.current.push(
+        setTimeout(() => {
+          setTiles(SOLVED);
+          finish(false);
+        }, 900)
+      );
     }
   }
 

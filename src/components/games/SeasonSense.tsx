@@ -12,7 +12,7 @@ const MONTH_NAMES = [
 ];
 
 /** Every tap is a valid opinion; the current season gets an extra celebration. */
-export default function SeasonSense({ gameIndex, priorTimeouts, onDone }: BankGameProps) {
+export default function SeasonSense({ gameIndex, onDone }: BankGameProps) {
   const current = useRef(seasonForMonth(new Date().getMonth()));
   const [taps, setTaps] = useState(0);
   const [won, setWon] = useState(false);
@@ -31,16 +31,19 @@ export default function SeasonSense({ gameIndex, priorTimeouts, onDone }: BankGa
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  function armTimer() {
+  function armTimer(resetCount = true) {
+    // Interaction resets the silence count: only CONSECUTIVE unanswered
+    // re-prompts mark idleness, so a slow-but-engaged player is never idle.
+    if (resetCount) timeouts.current = 0;
     clearTimeout(timer.current);
     timer.current = setTimeout(() => {
       timeouts.current += 1;
-      if (priorTimeouts + timeouts.current >= MAX_TIMEOUTS) {
+      if (timeouts.current >= MAX_TIMEOUTS) {
         finish(firstTapCorrect.current);
         return;
       }
       speak("Take your time. Any one you like.");
-      armTimer();
+      armTimer(false);
     }, FATIGUE_TIMEOUT_MS);
   }
 

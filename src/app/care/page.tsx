@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   AppState,
   loadState,
@@ -13,10 +13,11 @@ import { generatePack } from "@/lib/packgen";
 import { SAMPLE_FAMILY } from "@/lib/sample-family";
 import { TOT_PAIRS } from "@/lib/banks";
 import { MediaItem, Moment } from "@/lib/types";
+import { kindForFile, canonicalName } from "@/lib/upload";
 import MemoryTree from "@/components/MemoryTree";
 
 function friendlyDate(iso: string): string {
-  return new Date(iso).toLocaleDateString("en-US", {
+  return new Date(iso).toLocaleDateString(undefined, {
     weekday: "long",
     month: "long",
     day: "numeric",
@@ -50,7 +51,7 @@ function MomentCard({
         <img
           src={photoUrl}
           alt={media?.personName ?? "Family memory"}
-          className="w-24 h-24 rounded-lg object-cover flex-shrink-0"
+          className="w-24 h-24 rounded-lg object-contain bg-stone-100 flex-shrink-0"
         />
       ) : (
         <div className="w-24 h-24 rounded-lg bg-stone-100 flex items-center justify-center text-3xl flex-shrink-0">
@@ -82,7 +83,25 @@ export default function Care() {
   const [state, setState] = useState<AppState | null>(null);
   const [form, setForm] = useState({ personName: "", relation: "", era: "" });
   const [pendingFile, setPendingFile] = useState<File | null>(null);
+  const [uploadError, setUploadError] = useState("");
   const [packCreated, setPackCreated] = useState(false);
+  const packTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(packTimer.current), []);
+
+  /** Only photos, songs, and short videos may reach her — anything else is
+   *  kindly rejected here so a mis-dragged file can never become a game tile. */
+  function takeFile(file: File | null) {
+    if (!file) return;
+    if (kindForFile(file.type) === null) {
+      setPendingFile(null);
+      setUploadError(
+        `That file type isn't supported. Photos, songs, and short videos work best.`
+      );
+      return;
+    }
+    setUploadError("");
+    setPendingFile(file);
+  }
 
   useEffect(() => {
     setState(loadState());
@@ -93,6 +112,10 @@ export default function Care() {
   const sessionsThisWeek = state.sessions.filter(
     (s) => new Date(s.startedAt).getTime() > weekAgo
   );
+  // Soft pattern, never a streak: distinct play-days within the last 7 days.
+  const daysThisWeek = state.progress.sparkDates.filter(
+    (d) => new Date(`${d}T12:00:00`).getTime() > weekAgo
+  ).length;
 
   // Most-recognized memories: correct-first-try games counted per target person.
   const recognized = new Map<string, number>();
@@ -134,15 +157,19 @@ export default function Care() {
 
   async function saveMedia() {
     if (!pendingFile || !form.personName) return;
+    const kind = kindForFile(pendingFile.type);
+    if (kind === null) return; // takeFile() already rejected; belt and braces
     const id = `m-${Date.now()}`;
     await putBlob(id, pendingFile);
     const item: MediaItem = {
       id,
-      kind: pendingFile.type.startsWith("audio") ? "audio" : "photo",
+      kind,
       blobRef: id,
       isSample: false,
       uploadedAt: new Date().toISOString(),
       ...form,
+      // One person stays one person: "mom" resolves to an existing "Mom".
+      personName: canonicalName(form.personName, allMedia.map((m) => m.personName)),
     };
     setState(addMedia(item));
     setPendingFile(null);
@@ -153,7 +180,8 @@ export default function Care() {
     const all = [...SAMPLE_FAMILY, ...state!.media];
     setState(addPack(generatePack(all, `pack-${Date.now()}`, new Date().toISOString())));
     setPackCreated(true);
-    setTimeout(() => setPackCreated(false), 4000);
+    clearTimeout(packTimer.current);
+    packTimer.current = setTimeout(() => setPackCreated(false), 4000);
   }
 
   return (
@@ -176,9 +204,8 @@ export default function Care() {
                 } so far this week. Every one is a gift.`}
           </p>
           <p className="text-stone-700 mt-2">
-            ⭐ {state.progress.starsTotal} stars earned all-time · 🔥{" "}
-            {state.progress.sparkDates.length} day{state.progress.sparkDates.length === 1 ? "" : "s"}{" "}
-            played
+            ⭐ {state.progress.starsTotal} stars earned all-time · played on {daysThisWeek}{" "}
+            day{daysThisWeek === 1 ? "" : "s"} this week
           </p>
           {topRecognized.length > 0 && (
             <p className="text-emerald-800 mt-3 text-lg">
@@ -210,6 +237,24 @@ export default function Care() {
             >
               Yes, save our stories
             </button>
+            {moments.length > 0 && (
+              <div className="mt-6 border-t border-stone-100 pt-4 space-y-4">
+                <p className="text-stone-700">
+                  Recording is off — no new stories will be saved. Her stories from before are
+                  still here, and you can listen to or delete any of them.
+                </p>
+                <ul className="space-y-4">
+                  {moments.map((m) => (
+                    <MomentCard
+                      key={m.id}
+                      moment={m}
+                      media={allMedia.find((x) => x.id === m.mediaId)}
+                      onDelete={handleDeleteMoment}
+                    />
+                  ))}
+                </ul>
+              </div>
+            )}
           </section>
         ) : (
           <section className="bg-white rounded-2xl shadow-sm border border-stone-200 p-6 space-y-4">
@@ -280,27 +325,29 @@ export default function Care() {
             onDragOver={(e) => e.preventDefault()}
             onDrop={(e) => {
               e.preventDefault();
-              setPendingFile(e.dataTransfer.files[0] ?? null);
+              takeFile(e.dataTransfer.files[0] ?? null);
             }}
           >
-            {pendingFile ? `Ready: ${pendingFile.name}` : "Drag a photo or song here, or "}
+            {pendingFile ? `Ready: ${pendingFile.name}` : "Drag a photo, song, or short video here, or "}
             {!pendingFile && (
               <label className="underline cursor-pointer text-emerald-800">
                 choose a file
                 <input
                   type="file"
-                  accept="image/*,audio/*"
+                  accept="image/*,audio/*,video/*"
                   className="hidden"
-                  onChange={(e) => setPendingFile(e.target.files?.[0] ?? null)}
+                  onChange={(e) => takeFile(e.target.files?.[0] ?? null)}
                 />
               </label>
             )}
           </div>
+          {uploadError && <p className="text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-3">{uploadError}</p>}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             {(["personName", "relation", "era"] as const).map((f) => (
               <input
                 key={f}
                 value={form[f]}
+                list={f === "personName" ? "existing-people" : undefined}
                 placeholder={
                   f === "personName"
                     ? "Who is this?"
@@ -313,6 +360,11 @@ export default function Care() {
               />
             ))}
           </div>
+          <datalist id="existing-people">
+            {[...new Set(allMedia.map((m) => m.personName))].map((n) => (
+              <option key={n} value={n} />
+            ))}
+          </datalist>
           <div className="flex flex-wrap items-center gap-3">
             <button
               onClick={saveMedia}
@@ -343,7 +395,7 @@ export default function Care() {
           <ul className="text-stone-800 space-y-1">
             {[...SAMPLE_FAMILY, ...state.media].map((m) => (
               <li key={m.id}>
-                {m.kind === "audio" ? "🎵" : "📷"} {m.personName} — {m.relation}
+                {m.kind === "audio" ? "🎵" : m.kind === "video" ? "🎬" : "📷"} {m.personName} — {m.relation}
                 {m.isSample ? " (sample)" : ""}
               </li>
             ))}

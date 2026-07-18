@@ -95,6 +95,12 @@ const FIXED = [
   "What would you like to tell them right now?",
   // Era-free fallback for custom/blank eras (avoids speaking a wrong decade).
   "Does this bring back memories? What was that time like?",
+
+  // --- V3 Workstream A statics ---
+  "Welcome back! It's so good to see you. Let's look at some wonderful memories together.",
+  "Shall we look at another one?",
+  "Yes, another",
+  "All done",
 ];
 
 const perName = (name) => [
