@@ -23,6 +23,7 @@ export default function PicturePuzzle({ gameIndex, target, resolveUrl, onDone }:
   const start = useRef(Date.now());
   const timeouts = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const settleTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const wonRef = useRef(false);
 
   useEffect(() => {
@@ -30,7 +31,10 @@ export default function PicturePuzzle({ gameIndex, target, resolveUrl, onDone }:
     resolveUrl(target.blobRef).then(normalizeSquare).then(setUrl);
     speak(`Let's put ${target.personName}'s picture together. Tap two pieces to swap them.`);
     armTimer();
-    return () => clearTimeout(timer.current);
+    return () => {
+      clearTimeout(timer.current);
+      settleTimers.current.forEach(clearTimeout);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -91,10 +95,12 @@ export default function PicturePuzzle({ gameIndex, target, resolveUrl, onDone }:
     } else if (swaps.current >= 6) {
       // Always-win: gently settle the picture into place.
       speak(redirectFor(0));
-      setTimeout(() => {
-        setTiles(SOLVED);
-        finish(false);
-      }, 900);
+      settleTimers.current.push(
+        setTimeout(() => {
+          setTiles(SOLVED);
+          finish(false);
+        }, 900)
+      );
     }
   }
 

@@ -18,6 +18,7 @@ export default function NameDrag({ gameIndex, target, choices, resolveUrl, onDon
   const start = useRef(Date.now());
   const timeouts = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const settleTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const wonRef = useRef(false);
 
   // Deterministic chip order that differs from the photo order.
@@ -29,7 +30,10 @@ export default function NameDrag({ gameIndex, target, choices, resolveUrl, onDon
     );
     speak("Let's match each name to the right photo. Drag a name, or tap a name and then a photo.");
     armTimer();
-    return () => clearTimeout(timer.current);
+    return () => {
+      clearTimeout(timer.current);
+      settleTimers.current.forEach(clearTimeout);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -99,11 +103,11 @@ export default function NameDrag({ gameIndex, target, choices, resolveUrl, onDon
       speak(redirectFor(missCount.current));
       missCount.current += 1;
       setBouncingName(name);
-      setTimeout(() => setBouncingName(null), 700);
+      settleTimers.current.push(setTimeout(() => setBouncingName(null), 700));
       if (misses >= 2) setHighlightName(photo.personName);
       if (missCount.current >= 4) {
         // Always-win: after a few tries, gently settle the names into place.
-        setTimeout(autoComplete, 900);
+        settleTimers.current.push(setTimeout(autoComplete, 900));
       }
     }
   }
