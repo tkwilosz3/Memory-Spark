@@ -69,6 +69,41 @@ describe("generatePack", () => {
     expect(pack.games.some((g) => g.gameType === "song-match")).toBe(false);
   });
 
+  it("recognition games use one photo per person (real families repeat people)", () => {
+    const dup = (id: string, name: string): MediaItem => ({
+      id, kind: "photo", blobRef: id, isSample: false,
+      personName: name, relation: "Daughter", era: "1980s", uploadedAt: "2026-07-18T00:00:00Z",
+    });
+    // Two Debra photos sort FIRST (ids "a-1"/"a-2" precede "sample-*"), the
+    // real-family case that used to produce "Tap Debra" with two Debra tiles.
+    const media = [dup("a-1", "Debra"), dup("a-2", "debra"), ...SAMPLE_FAMILY];
+    const pack = generatePack(media, "p6", "2026-07-18T00:00:00Z");
+    const byId = (id: string) => media.find((m) => m.id === id)!;
+    for (const g of pack.games) {
+      if (g.gameType !== "photo-quiz" && g.gameType !== "name-drag") continue;
+      const names = g.mediaIds.map((id) => byId(id).personName.toLowerCase());
+      expect(new Set(names).size, `${g.gameType} repeats a person`).toBe(names.length);
+    }
+    const quiz = pack.games.find((g) => g.gameType === "photo-quiz")!;
+    expect(quiz.mediaIds.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("song-match distractors are different people from the match", () => {
+    const audio: MediaItem = {
+      id: "a1", kind: "audio", blobRef: "a1", isSample: false,
+      personName: "Rose", relation: "Wife", era: "1960s", uploadedAt: "2026-07-18T00:00:00Z",
+    };
+    const extraRose: MediaItem = {
+      id: "a-0", kind: "photo", blobRef: "a-0", isSample: false,
+      personName: "Rose", relation: "Wife", era: "1960s", uploadedAt: "2026-07-18T00:00:00Z",
+    };
+    const pack = generatePack([extraRose, ...SAMPLE_FAMILY, audio], "p7", "2026-07-18T00:00:00Z");
+    const song = pack.games.find((g) => g.gameType === "song-match")!;
+    const media = [extraRose, ...SAMPLE_FAMILY, audio];
+    const names = song.mediaIds.slice(1).map((id) => media.find((m) => m.id === id)!.personName);
+    expect(new Set(names).size).toBe(names.length);
+  });
+
   it("sample family has 6 tagged photos", () => {
     expect(SAMPLE_FAMILY).toHaveLength(6);
     for (const m of SAMPLE_FAMILY) {
