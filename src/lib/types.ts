@@ -1,4 +1,4 @@
-export type MediaKind = "photo" | "audio";
+export type MediaKind = "photo" | "audio" | "video";
 
 export interface MediaItem {
   id: string;
