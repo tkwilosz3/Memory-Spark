@@ -7,6 +7,7 @@ import {
   Progress,
   Settings,
   SessionResult,
+  VoiceClip,
 } from "../types";
 
 export interface AppState {
@@ -17,6 +18,9 @@ export interface AppState {
   moments: Moment[];
   preferences: PreferenceTap[];
   settings: Settings;
+  voiceClips: VoiceClip[];
+  /** Relay media ids that arrived but haven't had their arrival moment yet. */
+  arrivals: string[];
 }
 
 const KEY = "memoryspark.v1";
@@ -25,14 +29,20 @@ const empty = (): AppState => ({
   progress: { ...EMPTY_PROGRESS },
   moments: [], preferences: [],
   settings: { storyMomentsConsented: false },
+  voiceClips: [], arrivals: [],
 });
 
 function withDefaults(s: AppState): AppState {
   return {
     ...s,
+    // V3 fill-missing migration: media saved before the relay era gets an
+    // explicit local source; new collections default to empty.
+    media: (s.media ?? []).map((m) => (m.source ? m : { ...m, source: "local" as const })),
     moments: s.moments ?? [],
     preferences: s.preferences ?? [],
     settings: s.settings ?? { storyMomentsConsented: false },
+    voiceClips: s.voiceClips ?? [],
+    arrivals: s.arrivals ?? [],
   };
 }
 
@@ -128,6 +138,29 @@ export function addPreference(p: PreferenceTap): AppState {
 export function setStoryConsent(v: boolean): AppState {
   const s = loadState();
   const next = { ...s, settings: { ...s.settings, storyMomentsConsented: v } };
+  saveState(next);
+  return next;
+}
+
+export function addVoiceClip(clip: VoiceClip): AppState {
+  const s = loadState();
+  const next = { ...s, voiceClips: [...s.voiceClips, clip] };
+  saveState(next);
+  return next;
+}
+
+/** Record freshly-synced relay media so its arrival can be celebrated once. */
+export function addArrivals(mediaIds: string[]): AppState {
+  const s = loadState();
+  const next = { ...s, arrivals: [...s.arrivals, ...mediaIds.filter((id) => !s.arrivals.includes(id))] };
+  saveState(next);
+  return next;
+}
+
+/** The arrival moment happened — never announce the same item twice. */
+export function consumeArrival(mediaId: string): AppState {
+  const s = loadState();
+  const next = { ...s, arrivals: s.arrivals.filter((id) => id !== mediaId) };
   saveState(next);
   return next;
 }

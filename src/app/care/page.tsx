@@ -15,6 +15,7 @@ import { TOT_PAIRS } from "@/lib/banks";
 import { MediaItem, Moment } from "@/lib/types";
 import { kindForFile, canonicalName } from "@/lib/upload";
 import MemoryTree from "@/components/MemoryTree";
+import FamilyMailbox from "@/components/FamilyMailbox";
 
 function friendlyDate(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, {
@@ -178,7 +179,9 @@ export default function Care() {
 
   function createPack() {
     const all = [...SAMPLE_FAMILY, ...state!.media];
-    setState(addPack(generatePack(all, `pack-${Date.now()}`, new Date().toISOString())));
+    setState(
+      addPack(generatePack(all, `pack-${Date.now()}`, new Date().toISOString(), state!.voiceClips))
+    );
     setPackCreated(true);
     clearTimeout(packTimer.current);
     packTimer.current = setTimeout(() => setPackCreated(false), 4000);
@@ -214,6 +217,8 @@ export default function Care() {
             </p>
           )}
         </section>
+
+        <FamilyMailbox />
 
         {!state.settings.storyMomentsConsented ? (
           <section className="bg-white rounded-2xl shadow-sm border border-stone-200 p-6">
