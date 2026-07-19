@@ -10,9 +10,31 @@ export interface MediaItem {
   relation: string;
   era: string;
   uploadedAt: string; // ISO
+  /** Where it came from: caregiver upload ("local") or family relay. */
+  source?: "local" | "relay";
+  /** Family member who sent it through the relay. */
+  contributorName?: string;
+  /** Caregiver-assigned theme at approval (Workstream C builds packs from it). */
+  packTheme?: string;
+  /** Soft-blocked from prompts unless explicitly enabled (e.g. deceased). */
+  sensitive?: boolean;
+}
+
+/** A family voice recording, approved through the relay. One clip serves one
+ *  purpose: personal praise, a photo intro, or the Whose Voice game. */
+export interface VoiceClip {
+  id: string;
+  contributorName: string;
+  purpose: "praise" | "intro" | "voice-game";
+  /** Photo this clip was recorded about, if any. */
+  mediaId?: string;
+  blobRef: string; // IndexedDB key
+  createdAt: string; // ISO
 }
 
 export type GameType =
+  | "whose-voice"
+  | "watch-together"
   | "photo-quiz"
   | "name-drag"
   | "picture-puzzle"
@@ -48,6 +70,9 @@ export interface GameResult {
   /** CONSECUTIVE unanswered re-prompts when the game ended; any interaction
    *  resets the count, so MAX_TIMEOUTS here means truly no engagement. */
   timeouts: number;
+  /** True only for shuffled recognition games with a wrong answer possible —
+   *  always-win games never masquerade as recognition signal (V3 decision 4). */
+  signalBearing?: boolean;
 }
 
 export interface SessionResult {

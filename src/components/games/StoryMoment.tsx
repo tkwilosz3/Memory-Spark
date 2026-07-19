@@ -12,6 +12,8 @@ export interface StoryMomentProps {
   target: MediaItem;
   promptText: string;
   sessionId: string;
+  /** A family member's recorded intro for this photo — plays before the prompt. */
+  introRef?: string;
   resolveUrl: (ref: string) => Promise<string>;
   onDone: (r: GameResult) => void;
 }
@@ -29,6 +31,7 @@ export default function StoryMoment({
   target,
   promptText,
   sessionId,
+  introRef,
   resolveUrl,
   onDone,
 }: StoryMomentProps) {
@@ -49,10 +52,23 @@ export default function StoryMoment({
     resolveUrl(target.blobRef).then((url) => {
       if (live) setPhotoUrl(url);
     });
-    speak(promptText);
+    // Family lead-in: their voice invites the memory out, then the prompt.
+    let introAudio: HTMLAudioElement | null = null;
+    const promptNow = () => live && speak(promptText);
+    if (introRef) {
+      resolveUrl(introRef).then((url) => {
+        if (!live || !url) return promptNow();
+        introAudio = new Audio(url);
+        introAudio.addEventListener("ended", promptNow);
+        introAudio.play().catch(promptNow);
+      });
+    } else {
+      promptNow();
+    }
     armSilenceTimer();
     return () => {
       live = false;
+      introAudio?.pause();
       clearTimeout(timer.current);
       // Unmount mid-recording (session wind-down): release the mic quietly.
       handle.current?.cancel();

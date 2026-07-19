@@ -1,7 +1,9 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { GamePack, GameResult, GameSpec, MediaItem, SessionResult } from "@/lib/types";
-import { loadState, recordSession } from "@/lib/store/local";
+import { GamePack, GameResult, GameSpec, MediaItem, SessionResult, VoiceClip } from "@/lib/types";
+import { consumeArrival, loadState, recordSession } from "@/lib/store/local";
+import { syncFromRelay } from "@/lib/relay/client-sync";
+import { introClipFor, praiseClip } from "@/lib/voice";
 import { getBlobUrl } from "@/lib/store/media";
 import { generatePack } from "@/lib/packgen";
 import { SAMPLE_FAMILY } from "@/lib/sample-family";
@@ -20,6 +22,7 @@ import { storyPromptFor } from "@/lib/prompts";
 import { micAvailable } from "@/lib/recorder";
 import { speak } from "@/lib/speech";
 import BigButton from "@/components/BigButton";
+import ArrivalMoment from "@/components/ArrivalMoment";
 import PhotoQuiz from "@/components/games/PhotoQuiz";
 import NameDrag from "@/components/games/NameDrag";
 import PicturePuzzle from "@/components/games/PicturePuzzle";
@@ -31,8 +34,16 @@ import SeasonSense from "@/components/games/SeasonSense";
 import CrosswordLite from "@/components/games/CrosswordLite";
 import WordSearch from "@/components/games/WordSearch";
 import StoryMoment from "@/components/games/StoryMoment";
+import WhoseVoice from "@/components/games/WhoseVoice";
+import WatchTogether from "@/components/games/WatchTogether";
 
-type Phase = "home" | "warmup" | "game" | "checkin" | "cooldown" | "winddown";
+type Phase = "home" | "arrival" | "warmup" | "game" | "checkin" | "cooldown" | "winddown";
+
+interface Arrival {
+  media: MediaItem;
+  url: string;
+  introUrl?: string;
+}
 
 export default function Play() {
   const [phase, setPhase] = useState<Phase>("home");
@@ -45,16 +56,27 @@ export default function Play() {
   const [results, setResults] = useState<GameResult[]>([]);
   const [adaptive, setAdaptive] = useState<AdaptiveState>(initialAdaptive());
   const [startedAt, setStartedAt] = useState("");
+  const [voiceClips, setVoiceClips] = useState<VoiceClip[]>([]);
+  const [arrival, setArrival] = useState<Arrival | null>(null);
   // Once a session has been recorded, late game-timer callbacks must be inert
   // (e.g. a game's 2.5s finish timer firing after the "All done" exit).
   const endedRef = useRef(false);
 
   useEffect(() => {
-    const s = loadState();
-    const all = [...SAMPLE_FAMILY, ...s.media];
-    setMedia(all);
-    const latest = s.packs[s.packs.length - 1];
-    setPack(latest ?? generatePack(all, "sample-pack", new Date().toISOString()));
+    const refresh = () => {
+      const s = loadState();
+      const all = [...SAMPLE_FAMILY, ...s.media];
+      setMedia(all);
+      setVoiceClips(s.voiceClips);
+      const latest = s.packs[s.packs.length - 1];
+      setPack(latest ?? generatePack(all, "sample-pack", new Date().toISOString(), s.voiceClips));
+    };
+    refresh();
+    // Quiet mailbox check: new approved family media syncs down in the
+    // background. Offline or unconnected, this resolves to nothing.
+    syncFromRelay().then((r) => {
+      if (r.arrivedMediaIds.length > 0) refresh();
+    });
   }, []);
 
   // Media referenced by a pack can vanish (deleted after pack creation).
@@ -87,8 +109,38 @@ export default function Play() {
     setAdaptive(initialAdaptive());
     setStartedAt(new Date().toISOString());
     endedRef.current = false;
+
+    // Arrival moment: something new from the family gets its own warm
+    // hello before the visit begins — anticipation, like mail from someone
+    // who loves her. One arrival per session at most.
+    const all = [...SAMPLE_FAMILY, ...s.media];
+    const arrived = s.arrivals
+      .map((id) => all.find((m) => m.id === id))
+      .find((m): m is MediaItem => !!m);
+    if (arrived) {
+      const intro = introClipFor(s.voiceClips, arrived.id);
+      Promise.all([
+        getBlobUrl(arrived.blobRef),
+        intro ? getBlobUrl(intro.blobRef) : Promise.resolve(undefined),
+      ]).then(([url, introUrl]) => {
+        if (endedRef.current) return;
+        setArrival({ media: arrived, url, introUrl });
+        setPhase("arrival");
+        speak(
+          arrived.contributorName
+            ? `${arrived.contributorName} sent you something new!`
+            : "Someone sent you something new!"
+        );
+        if (introUrl) setTimeout(() => new Audio(introUrl).play().catch(() => {}), 3000);
+      });
+      return;
+    }
+    beginWarmup(s.sessions);
+  }
+
+  function beginWarmup(sessions: SessionResult[]) {
     setPhase("warmup");
-    const last = s.sessions[s.sessions.length - 1];
+    const last = sessions[sessions.length - 1];
     const daysSince = last
       ? Math.floor((Date.now() - new Date(last.startedAt).getTime()) / 86400e3)
       : null;
@@ -97,6 +149,12 @@ export default function Play() {
       // Inert if she tapped "All done" during the warm-up.
       if (!endedRef.current) setPhase("game");
     }, 4000);
+  }
+
+  function continueFromArrival() {
+    if (arrival) consumeArrival(arrival.media.id);
+    setArrival(null);
+    beginWarmup(loadState().sessions);
   }
 
   function onGameDone(r: GameResult) {
@@ -138,6 +196,15 @@ export default function Play() {
         ? "That was lovely. Let's rest now. You did beautifully."
         : "What a wonderful visit with your memories. See you soon!"
     );
+    // Personal praise: a real family voice closes the visit when one exists.
+    const clip = praiseClip(voiceClips, sessionCount);
+    if (clip) {
+      setTimeout(() => {
+        getBlobUrl(clip.blobRef).then((u) => {
+          if (u) new Audio(u).play().catch(() => {});
+        });
+      }, 4000);
+    }
   }
 
   if (phase === "home") {
@@ -145,6 +212,26 @@ export default function Play() {
       <main className="min-h-screen bg-amber-50 flex flex-col items-center justify-center gap-10">
         <h1 className="text-6xl font-bold text-stone-900">MemorySpark</h1>
         <BigButton label="Play Now" onPress={startSession} className="text-5xl px-16 min-h-[140px]" />
+      </main>
+    );
+  }
+
+  if (phase === "arrival" && arrival) {
+    return (
+      <main className="min-h-screen bg-amber-50 flex flex-col items-center justify-center gap-8 p-8">
+        <ArrivalMoment
+          kind={arrival.media.kind}
+          url={arrival.url}
+          contributorName={arrival.media.contributorName}
+          personName={arrival.media.personName}
+        />
+        <BigButton label="Let's look!" onPress={continueFromArrival} />
+        <button
+          onClick={() => endSession(results, false)}
+          className="fixed bottom-5 right-5 rounded-2xl bg-white/95 border-2 border-stone-300 text-stone-700 text-2xl font-semibold px-6 py-4 min-h-[64px] shadow-md transition-colors hover:bg-stone-100 active:scale-[0.98]"
+        >
+          All done
+        </button>
       </main>
     );
   }
@@ -219,6 +306,18 @@ export default function Play() {
 
   return (
     <main className="min-h-screen bg-amber-50 flex items-center justify-center">
+      {spec.gameType === "whose-voice" && spec.contentId && (
+        <WhoseVoice
+          key={gameIndex}
+          {...common}
+          target={items[0]}
+          choices={quizChoices}
+          clipRef={voiceClips.find((c) => c.id === spec.contentId)?.blobRef ?? spec.contentId}
+        />
+      )}
+      {spec.gameType === "watch-together" && (
+        <WatchTogether key={gameIndex} {...common} target={items[0]} />
+      )}
       {spec.gameType === "photo-quiz" && (
         <PhotoQuiz key={gameIndex} {...common} target={items[0]} choices={quizChoices} />
       )}
@@ -261,6 +360,7 @@ export default function Play() {
           target={items[0]}
           promptText={storyPromptFor(items[0], sessionCount).text}
           sessionId={sessionId}
+          introRef={introClipFor(voiceClips, items[0].id)?.blobRef}
         />
       )}
       {/* A way out, always: ending early is a complete, celebrated visit. */}
