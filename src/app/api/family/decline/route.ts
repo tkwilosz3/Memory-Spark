@@ -5,7 +5,7 @@ import { relayStore, requireSession, unauthorized } from "@/lib/relay/server";
 // declined state anywhere for a contributor to ever discover.
 
 export async function POST(req: Request): Promise<Response> {
-  if (!(await requireSession(req))) return unauthorized();
+  if (!(await requireSession(req, { caregiver: true }))) return unauthorized();
   let id = "";
   try {
     ({ id = "" } = (await req.json()) as { id?: string });

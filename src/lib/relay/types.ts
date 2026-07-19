@@ -27,7 +27,11 @@ export interface RelayItem {
   syncedAt?: string;
 }
 
+export type RelayRole = "family" | "caregiver";
+
 export interface RelaySession {
   token: string;
   expiresAt: string; // ISO
+  /** Which passcode opened this session. Older sessions default to family. */
+  role?: RelayRole;
 }

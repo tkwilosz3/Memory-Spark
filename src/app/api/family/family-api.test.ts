@@ -72,6 +72,7 @@ beforeEach(() => {
   _setStoreForTests(new MemoryRelayStore());
   process.env.FAMILY_PASSCODE = PASSCODE;
   process.env.FAMILY_ROSTER = "Anna, Ben";
+  delete process.env.CAREGIVER_PASSCODE;
 });
 
 describe("passcode session", () => {
@@ -218,6 +219,41 @@ describe("approval and sync", () => {
     };
     expect(q.items).toEqual([]);
     expect((await mediaGET(id, cookie)).status).toBe(404);
+  });
+});
+
+describe("caregiver role separation (CAREGIVER_PASSCODE set)", () => {
+  it("family sessions can contribute but cannot reach approval-side routes", async () => {
+    const familyCookie = await login();
+    const id = await contributePhoto(familyCookie);
+    process.env.CAREGIVER_PASSCODE = "caregiver-secret";
+    // Contribution still works for the family session…
+    const more = await contribute.POST(
+      fileForm({ contributorName: "Ben" }, { name: "b.jpg", type: "image/jpeg" }, familyCookie)
+    );
+    expect(more.status).toBe(201);
+    // …but queue/approve/decline/sync/media are caregiver-only now.
+    const blocked = await Promise.all([
+      queue.GET(getReq("/api/family/queue", familyCookie)),
+      approve.POST(jsonReq("/api/family/approve", { id }, familyCookie)),
+      decline.POST(jsonReq("/api/family/decline", { id }, familyCookie)),
+      sync.GET(getReq("/api/family/sync", familyCookie)),
+      sync.POST(jsonReq("/api/family/sync", { ids: [id] }, familyCookie)),
+      mediaGET(id, familyCookie),
+    ]);
+    for (const res of blocked) expect(res.status).toBe(401);
+  });
+
+  it("the caregiver passcode opens a session that can approve", async () => {
+    process.env.CAREGIVER_PASSCODE = "caregiver-secret";
+    const res = await session.POST(jsonReq("/api/family/session", { passcode: "caregiver-secret" }));
+    expect(res.status).toBe(200);
+    const caregiverCookie = res.headers.get("set-cookie")!.split(";")[0];
+    const id = await contributePhoto(caregiverCookie);
+    expect((await queue.GET(getReq("/api/family/queue", caregiverCookie))).status).toBe(200);
+    expect(
+      (await approve.POST(jsonReq("/api/family/approve", { id }, caregiverCookie))).status
+    ).toBe(200);
   });
 });
 

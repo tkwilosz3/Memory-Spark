@@ -31,6 +31,13 @@ export function familyPasscode(): string {
   return process.env.FAMILY_PASSCODE ?? "";
 }
 
+/** Optional stronger trust boundary: when set, approval-side routes (queue,
+ *  approve, decline, sync, media) require a session opened with THIS passcode.
+ *  Unset (the family default), one shared passcode is the whole boundary. */
+export function caregiverPasscode(): string {
+  return process.env.CAREGIVER_PASSCODE ?? "";
+}
+
 /** Names offered on the contributor picker; comma-separated env, never repo. */
 export function familyRoster(): string[] {
   return (process.env.FAMILY_ROSTER ?? "")
@@ -42,15 +49,30 @@ export function familyRoster(): string[] {
 export function sessionTokenFrom(req: Request): string | null {
   const cookie = req.headers.get("cookie") ?? "";
   const match = cookie.match(new RegExp(`(?:^|;\\s*)${SESSION_COOKIE}=([^;]+)`));
-  return match ? decodeURIComponent(match[1]) : null;
+  if (!match) return null;
+  try {
+    return decodeURIComponent(match[1]);
+  } catch {
+    return null; // malformed percent-encoding in a hostile cookie ≠ a 500
+  }
 }
 
-/** The one gate every relay route passes through. */
-export async function requireSession(req: Request): Promise<boolean> {
+/** The one gate every relay route passes through. `caregiver: true` routes
+ *  additionally require the caregiver role — but only when a caregiver
+ *  passcode is actually configured; otherwise the family passcode is the
+ *  single trust boundary by design (V3 decision 2: family, not accounts). */
+export async function requireSession(
+  req: Request,
+  opts: { caregiver?: boolean } = {}
+): Promise<boolean> {
   const token = sessionTokenFrom(req);
   if (!token) return false;
   const session = await relayStore().getSession(token);
-  return sessionValid(session, new Date().toISOString());
+  if (!sessionValid(session, new Date().toISOString())) return false;
+  if (opts.caregiver && caregiverPasscode()) {
+    return session!.role === "caregiver";
+  }
+  return true;
 }
 
 export const unauthorized = () =>

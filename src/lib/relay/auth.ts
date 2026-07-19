@@ -20,10 +20,15 @@ export function passcodeMatches(supplied: string, expected: string): boolean {
   return diff === 0;
 }
 
-export function makeSession(token: string, now: string): RelaySession {
+export function makeSession(
+  token: string,
+  now: string,
+  role: "family" | "caregiver" = "family"
+): RelaySession {
   return {
     token,
     expiresAt: new Date(new Date(now).getTime() + SESSION_TTL_MS).toISOString(),
+    role,
   };
 }
 

@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { RelayItem, VoicePurpose } from "@/lib/relay/types";
 import ArrivalMoment from "./ArrivalMoment";
 
@@ -21,6 +21,14 @@ function PendingCard({
   const [purpose, setPurpose] = useState<VoicePurpose>("praise");
   const [busy, setBusy] = useState(false);
   const mediaUrl = `/api/family/media/${item.id}`;
+  // Approval/decline removes this card from the parent's list, unmounting it
+  // before the finally block runs — guard the trailing setBusy.
+  const mounted = useRef(true);
+  useEffect(() => {
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   async function approve() {
     setBusy(true);
@@ -36,7 +44,7 @@ function PendingCard({
       });
       if (res.ok) onApproved(((await res.json()) as { item: RelayItem }).item);
     } finally {
-      setBusy(false);
+      if (mounted.current) setBusy(false);
     }
   }
 
@@ -51,7 +59,7 @@ function PendingCard({
       });
       if (res.ok) onDeclined(item.id);
     } finally {
-      setBusy(false);
+      if (mounted.current) setBusy(false);
     }
   }
 
@@ -120,19 +128,27 @@ export default function FamilyMailbox() {
   const [justApproved, setJustApproved] = useState<RelayItem | null>(null);
   const [previewing, setPreviewing] = useState(false);
 
+  const liveRef = useRef(true);
   const refresh = useCallback(async () => {
     try {
       const res = await fetch("/api/family/queue");
+      if (!liveRef.current) return;
       if (!res.ok) return setAuthed(false);
+      const data = (await res.json()) as { items: RelayItem[] };
+      if (!liveRef.current) return;
       setAuthed(true);
-      setItems(((await res.json()) as { items: RelayItem[] }).items);
+      setItems(data.items);
     } catch {
-      setAuthed(false);
+      if (liveRef.current) setAuthed(false);
     }
   }, []);
 
   useEffect(() => {
+    liveRef.current = true;
     void refresh();
+    return () => {
+      liveRef.current = false;
+    };
   }, [refresh]);
 
   async function connect() {

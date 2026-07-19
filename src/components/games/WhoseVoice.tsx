@@ -50,17 +50,23 @@ export default function WhoseVoice({
   }
 
   useEffect(() => {
+    let live = true;
     resolveUrl(clipRef).then((u) => {
-      clipUrlRef.current = u;
+      if (live) clipUrlRef.current = u;
     });
     Promise.all(choices.map(async (c) => [c.id, await resolveUrl(c.blobRef)] as const)).then(
-      (pairs) => setUrls(Object.fromEntries(pairs))
+      (pairs) => {
+        if (live) setUrls(Object.fromEntries(pairs));
+      }
     );
     speak("Listen! Whose voice is this?");
     // Let the prompt land before the clip begins.
-    const introTimer = setTimeout(playClip, 2600);
+    const introTimer = setTimeout(() => {
+      if (live) playClip();
+    }, 2600);
     armTimer();
     return () => {
+      live = false;
       clearTimeout(introTimer);
       clearTimeout(timer.current);
       audio.current?.pause();

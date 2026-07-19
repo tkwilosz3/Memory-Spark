@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { GamePack, GameResult, GameSpec, MediaItem, SessionResult, VoiceClip } from "@/lib/types";
-import { consumeArrival, loadState, recordSession } from "@/lib/store/local";
+import { addPack, consumeArrival, loadState, recordSession } from "@/lib/store/local";
 import { syncFromRelay } from "@/lib/relay/client-sync";
 import { introClipFor, praiseClip } from "@/lib/voice";
 import { getBlobUrl } from "@/lib/store/media";
@@ -61,9 +61,13 @@ export default function Play() {
   // Once a session has been recorded, late game-timer callbacks must be inert
   // (e.g. a game's 2.5s finish timer firing after the "All done" exit).
   const endedRef = useRef(false);
+  const praiseTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const praiseAudio = useRef<HTMLAudioElement | null>(null);
 
   useEffect(() => {
+    let live = true;
     const refresh = () => {
+      if (!live) return;
       const s = loadState();
       const all = [...SAMPLE_FAMILY, ...s.media];
       setMedia(all);
@@ -75,8 +79,19 @@ export default function Play() {
     // Quiet mailbox check: new approved family media syncs down in the
     // background. Offline or unconnected, this resolves to nothing.
     syncFromRelay().then((r) => {
-      if (r.arrivedMediaIds.length > 0) refresh();
+      if (!live || r.arrivedMediaIds.length === 0) return;
+      // New family media must reach her GAMES, not just the arrival screen —
+      // rebuild the active pack from everything now on the device.
+      const s = loadState();
+      const all = [...SAMPLE_FAMILY, ...s.media];
+      addPack(generatePack(all, `pack-${Date.now()}`, new Date().toISOString(), s.voiceClips));
+      refresh();
     });
+    return () => {
+      live = false;
+      clearTimeout(praiseTimer.current);
+      praiseAudio.current?.pause();
+    };
   }, []);
 
   // Media referenced by a pack can vanish (deleted after pack creation).
@@ -199,9 +214,13 @@ export default function Play() {
     // Personal praise: a real family voice closes the visit when one exists.
     const clip = praiseClip(voiceClips, sessionCount);
     if (clip) {
-      setTimeout(() => {
+      clearTimeout(praiseTimer.current);
+      praiseTimer.current = setTimeout(() => {
         getBlobUrl(clip.blobRef).then((u) => {
-          if (u) new Audio(u).play().catch(() => {});
+          if (!u) return;
+          praiseAudio.current?.pause();
+          praiseAudio.current = new Audio(u);
+          praiseAudio.current.play().catch(() => {});
         });
       }, 4000);
     }

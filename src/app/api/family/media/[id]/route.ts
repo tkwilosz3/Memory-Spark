@@ -8,7 +8,7 @@ export async function GET(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ): Promise<Response> {
-  if (!(await requireSession(req))) return unauthorized();
+  if (!(await requireSession(req, { caregiver: true }))) return unauthorized();
   const { id } = await params;
   const store = relayStore();
   const item = await store.getItem(id);

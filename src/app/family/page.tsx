@@ -47,17 +47,21 @@ export default function Family() {
   const contributorName = (name === "__other__" ? customName : name).trim();
 
   useEffect(() => {
+    let live = true;
     fetch("/api/family/session")
       .then((r) => r.json())
       .then((d: { authed: boolean; roster: string[] }) => {
-        if (d.authed) {
+        if (live && d.authed) {
           setRoster(d.roster);
           setView("menu");
         }
       })
       .catch(() => {})
-      .finally(() => setChecking(false));
+      .finally(() => {
+        if (live) setChecking(false);
+      });
     return () => {
+      live = false;
       clearTimeout(voiceTimer.current);
       recorder.current?.cancel();
     };
@@ -106,9 +110,9 @@ export default function Family() {
     try {
       const bad = [...files].find((f) => !f.type.startsWith("image/"));
       if (bad) throw new Error(`"${bad.name}" isn't a photo — photos work best here.`);
-      let last = "";
-      for (const f of [...files]) last = await send(f, f.name, { personName });
-      setLastPhotoId(last);
+      // Parallel: sequential uploads crawl on mobile connections.
+      const ids = await Promise.all([...files].map((f) => send(f, f.name, { personName })));
+      setLastPhotoId(ids[ids.length - 1] ?? "");
       setView("sent");
     } catch (e) {
       setError(e instanceof Error ? e.message : "That didn't go through. Please try again.");

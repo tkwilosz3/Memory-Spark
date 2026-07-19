@@ -36,7 +36,10 @@ export function approveItem(item: RelayItem, input: ApprovalInput): RelayItem {
     ...item,
     status: "approved",
     approvedAt: input.approvedAt,
-    packTheme: input.packTheme?.trim() || undefined,
+    // Runtime guard: route bodies are untyped JSON; a non-string here must
+    // not become a 500.
+    packTheme:
+      typeof input.packTheme === "string" ? input.packTheme.trim() || undefined : undefined,
     voicePurpose: purpose,
     sensitive: input.sensitive,
   };

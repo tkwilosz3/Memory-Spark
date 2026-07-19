@@ -10,7 +10,7 @@ interface ApproveBody {
 }
 
 export async function POST(req: Request): Promise<Response> {
-  if (!(await requireSession(req))) return unauthorized();
+  if (!(await requireSession(req, { caregiver: true }))) return unauthorized();
   let body: ApproveBody = {};
   try {
     body = (await req.json()) as ApproveBody;

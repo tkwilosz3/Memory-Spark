@@ -1,5 +1,11 @@
 import { makeSession, passcodeMatches, SESSION_COOKIE, SESSION_TTL_MS } from "@/lib/relay/auth";
-import { familyPasscode, familyRoster, relayStore, requireSession } from "@/lib/relay/server";
+import {
+  caregiverPasscode,
+  familyPasscode,
+  familyRoster,
+  relayStore,
+  requireSession,
+} from "@/lib/relay/server";
 
 // Passcode in → httpOnly session cookie out. The cookie is the key to the
 // whole relay: contribution, queue, approval, sync, and media bytes all
@@ -12,10 +18,17 @@ export async function POST(req: Request): Promise<Response> {
   } catch {
     /* fall through to rejection */
   }
-  if (!passcodeMatches(passcode, familyPasscode())) {
+  // The caregiver passcode (when configured) opens an approval-capable
+  // session; the family passcode opens a contribution session.
+  const isCaregiver = !!caregiverPasscode() && passcodeMatches(passcode, caregiverPasscode());
+  if (!isCaregiver && !passcodeMatches(passcode, familyPasscode())) {
     return Response.json({ error: "wrong passcode" }, { status: 401 });
   }
-  const session = makeSession(crypto.randomUUID(), new Date().toISOString());
+  const session = makeSession(
+    crypto.randomUUID(),
+    new Date().toISOString(),
+    isCaregiver ? "caregiver" : "family"
+  );
   await relayStore().putSession(session);
   const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
   return new Response(JSON.stringify({ ok: true, roster: familyRoster() }), {
